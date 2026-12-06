@@ -278,7 +278,8 @@ Report the output paths, the before/after numbers, the file size, and show the c
   (it needs no extra loader beyond glTF; `EXT_texture_webp` is built in, and `--draco` models need the Draco
   decoder BabylonJS loads by default).
 - For new skins of the same model, hand `textures/<name>_basecolor.png` and `textures/<name>_uv_islands.png`
-  to **bt-atlas**.
+  to **bt-atlas** (its default AI repaint), or the GLB and its material to **bt-atlas `--painter`** for team
+  kits, markings, liveries, numbers, names or logos that must line up with the 3D shape.
 
 ---
 

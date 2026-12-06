@@ -1,22 +1,89 @@
 ---
 name: bt-atlas
-description: "The Babylon Toolkit Texture Atlas Skill generates texture atlas skin variations for a UV-mapped 3D model that stay strictly inside the UV islands, so they are drop-in swaps for the same geometry. Use whenever the user wants new skins / texture variants (different colors, faces, materials, camo, liveries, etc.) from a base color texture and its UV layout. Works for any model — not specific to any one asset."
+description: "The Babylon Toolkit Texture Atlas Skill makes skin sets for TOOLKIT.TextureAtlasSkin — texture variations of any UV-mapped 3D model (characters, creatures, vehicles, props, weapons, buildings) that are drop-in swaps for the same geometry and UVs, switched at runtime by index. Two modes: the default repaints the flat atlas with AI image generation and composites it back strictly inside the UV islands (painterly / organic changes: clothing, skin tones, faces, fur, camo, materials, weathering); `--painter` paints by script in the model's 3D frame from a JSON design (team kits, faction and clan colours, armour trims, creature markings, vehicle liveries, stripes, two-tone splits, numbers, names, text and logos that must read correctly, exact brand colours, palette x style families), so bands run straight across UV seams and decals never mirror, even on mirrored or reused UV islands; rigged models are painted in their rest pose. Use whenever the user wants skins, outfits, colour variants, team or faction looks, liveries or texture variants for a model. Works for any model — not specific to any one asset or genre."
 ---
+
+# What this skill makes
+
+A **skin set** for `TOOLKIT.TextureAtlasSkin`: N textures for one model, all the same size and on the model's own UVs,
+that the game switches between by index (`setSkinIndex`). Any model qualifies — a character's outfits, a team's kits,
+a creature's colour morphs, a weapon's finishes, a vehicle's liveries, a building's paint schemes. Both modes produce
+the same kind of output; they differ only in how the slices are painted. Deliver them the same way either way
+(**Deliver the set**, below).
 
 # Invocation
 
 ```
-/bt-atlas <base-texture> <uv-layout> <variation-brief>
+/bt-atlas <base-texture> <uv-layout> <variation-brief>                       # default: AI repaint of the atlas
+/bt-atlas --painter <model> <material>[,<material>] <base-texture> <brief>   # painter mode: painted in 3D by script
 ```
-- **`<base-texture>`** — the existing skin; defines overall look & feel.
-- **`<uv-layout>`** — the wireframe/island map for the same texture.
-- **`<variation-brief>`** — how to vary the texture while staying within the UV islands.
+- **`<base-texture>`** — the existing skin; defines overall look & feel (painter mode keeps it outside the paint mask).
+- **`<uv-layout>`** — the wireframe/island map for the same texture (default mode only).
+- **`<model>`** — the mesh the texture is on: FBX, GLB / glTF, OBJ or .blend, rigged or not (painter mode only).
+- **`<material>`** — the material(s) that sample the texture (painter mode; `surface_map.py --list` shows them).
+- **`<variation-brief>`** — how to vary the texture: how many variants, colours, styles, text, what to keep.
 - If any input is missing, ask for it before starting. Never guess a file path or URL.
 
-Example:
+Examples:
 ```
-/bt-atlas → base_texture.png → uv_layout.png → "Change clothing + face, keep the horse hide and the eye island"
+/bt-atlas knight_albedo.png knight_uv.png "6 variants: rusted, gilded, blackened steel; keep the face and the cloth"
+/bt-atlas --painter footballer.fbx Kit kit_albedo.png "8 team kits: two-tone shirt, sleeve bands, crest on the chest, player number on the back"
+/bt-atlas --painter dragon.glb Body dragon_albedo.png "4 clan colourings: back stripes, belly colour, a clan rune on each shoulder"
+/bt-atlas --painter car.glb Body body_albedo.png "8 liveries: two-tone split, twin stripes, a number on both doors"
 ```
+
+---
+
+# Choose the mode
+
+State the mode and the reason in one line, then go.
+
+- **`--painter`** when the design must line up with the 3D shape or read correctly: team kits and faction colours,
+  armour trims, creature markings, vehicle liveries, stripes, bands, two-tone splits, numbers, names, text, crests,
+  logos and emblems, exact hex colours, a palette x style family. Also use it when the UV layout is mirrored or reused
+  (left and right share texels, so text would mirror), or has many small islands a stripe must cross.
+- **Default (AI repaint)** when the change is painterly or organic, on a clean layout, with nothing to align or read:
+  fabric, skin tones, faces, hair, fur, scales, camo, materials, rust and weathering.
+
+Painter mode needs the model and Blender. The default mode needs the UV-layout image. They combine: an AI-generated
+emblem placed by the painter, or AI weathering over a painter design. The full decision guide, procedure, design
+format and recipes are in `<skilldir>/references/painter.md`. **Read it before any painter run.**
+
+## Painter mode (`--painter`) in brief
+
+1. `surface_map.py <model> --list` (headless Blender): rigs, objects, materials, bounds. Pick the sheet's material(s).
+2. `surface_map.py <model> <sheet.npz> --material <name> --resolution 4096` maps every texel's 3D point, normal and
+   part, and flags texels on mirrored or reused islands. Rigged models are mapped in their rest (bind) pose.
+3. `render_views.py <model> <views.png> --skin <material>=<base.png>` to learn the frame (Blender world, +Z up; glTF
+   models face -Y) and read off coordinates. `paint_skin.py --describe <sheet.npz> --debug <png>` gives bounds and flags.
+4. Paint mask (`all` / `alpha` / `image` / `disagreement` of existing skins). Check it with one loud fill on the model.
+5. Design JSON: palettes x styles of fills (`plane`, `band`, `box`, `facing`, `radial`, `parts`, `symmetric`) and
+   decals (`image` / `text` / `shape`, `mirror` for both sides). Emblems come from the image tool on chroma-key green,
+   keyed with `key_art.py`.
+6. `paint_skin.py <design.json> --jobs 4 --preview <sheet.png>`. It fails, naming the layer, on a decal that lands
+   nowhere or on texels that show more than once.
+7. `render_views.py` per skin: judge every skin on the model from every side (text reads correctly on both sides,
+   bands continuous, nothing painted that should be kept). Fix and re-paint.
+8. Deliver the set (below).
+
+Blender runs headless as `<Blender> --background --factory-startup --python-exit-code 1 --python <script> -- <args>`.
+
+## Deliver the set (both modes)
+
+- **Same size, same format.** Every slice of one set stacks into one texture array: paint or composite every variant
+  of a sheet at the same size, and import them with the same settings (sRGB colour, mip-maps, max size, compression).
+- **One set per sheet, paired by index.** A model whose skin spans several sheets (body + head, hull + wheels,
+  armour + cloth) gets one set per sheet, and variant *n* is slice *n* of **every** set, so one index switches the
+  whole model. Name files so the order is obvious (`<Sheet>_<NN>_<Name>.png`).
+- **A manifest per set** names the variants in order: `{"count": 3, "skins": [{"index": 0, "name": "Home"}, …]}`.
+- **Wire it.** One `TextureAtlasSkin` per renderer that changes: its `albedoSlices` (plus any normal / metallic /
+  emissive sets), `textureData` = the manifest, and `defaultIndex` = the starting variant. Index 0 is the base look
+  unless you say otherwise.
+- **Check in the browser.** The Unity editor shows only the base material; skins apply at runtime. A transpiled Shader
+  Graph material also needs `TextureAtlasSkin.RegisterGraphChannels` with the **sampled** texture name. See the Agent
+  Reference's Custom Shader Code Instructions, "Model skins and variants".
+
+The rest of this file is the **default (AI repaint) mode**.
 
 ---
 
@@ -113,10 +180,14 @@ user exactly which input failed and why, and ask for a corrected path/URL.
     5. The wrapper downloads each result to `--out`. `composite_skin.py` resizes it to the base texture's
        size itself, so an output at a different size needs no extra step.
 - **Helper scripts** live in the `scripts/` folder next to this SKILL.md
-  (need Python 3 + Pillow + numpy):
+  (need Python 3 + Pillow + numpy; the painter scripts also scipy, and Blender for the two Blender ones):
   - `scripts/uv_island_mask.py`  — build the island mask from the UV layout.
   - `scripts/composite_skin.py`  — composite one AI output through the mask onto the base.
   - `scripts/preview.py`         — `mask-overlay` to verify the mask; `sheet` for a contact sheet.
+  - `scripts/surface_map.py`     — painter mode (Blender): map a texture sheet's texels to the 3D model.
+  - `scripts/paint_skin.py`      — painter mode: paint skins from a design JSON.
+  - `scripts/render_views.py`    — (Blender) render the model wearing skins from labelled views; useful in both modes.
+  - `scripts/key_art.py`         — key AI art on a chroma-key background into an RGBA decal.
   Resolve `<skilldir>` as the directory containing this SKILL.md file, so scripts
   are at `<skilldir>/scripts/`. Install deps once if needed:
   `python3 -m pip install -r <skilldir>/scripts/requirements.txt`
@@ -233,3 +304,7 @@ for just those indices.
   **Tools** below) — otherwise the default available one is used.
 - Output lands in `SkinVariations/` next to the base texture unless you specify
   another output directory.
+- For team kits, faction colours, markings, liveries, stripes, numbers, names, text or
+  logos — or any model whose left and right share UV islands — use painter mode instead, e.g.
+  > `/bt-atlas --painter models/player.fbx Kit textures/kit.png 6 team kits with a crest on the chest and a number on the back`
+  and give the model, the material(s) and the base texture (see **Choose the mode**).
