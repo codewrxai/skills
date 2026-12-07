@@ -14,14 +14,18 @@ Use the user's message after the skill name as the `arguments`.
 
 ```
 /bt-blender build <what> [from <reference folder or images>] [--parity] [--length|--width|--height <m>] [--format glb|gltf|fbx]
+/bt-blender unwrap <model> [--refs <folder>] [--faces <n>] [--length <m>] [...]   # runs the separate bt-unwrap skill
 /bt-blender measure <model> against <spec.json>
-/bt-blender qa <model> [--profile web|game|render|print]
 /bt-blender export <model> [--out <file>]
+/bt-blender qa <model> [--profile web|game|render|print]
 ```
 
 Plain words map to steps: "build", "model", "rebuild" run the workflow below; "measure", "check against the
 refs" run the measurements of `references/parity.md` step 6 on the model as it is; "qa", "is it clean" run step 5;
-"export", "ship it" run step 6. If the asset's real size is not given and cannot be read from the references, ask
+"export", "ship it" run step 6. "unwrap", "clean up / repair / re-texture this (AI-generated) model" is the
+**bt-unwrap** skill: read its `SKILL.md` (in the `bt-unwrap` folder beside this skill) and follow its procedure,
+running it as `node <skill>/scripts/bt-blender.mjs unwrap <model> [bt-unwrap options]` — the same pipeline, every
+option passed through. If the asset's real size is not given and cannot be read from the references, ask
 once; never guess a scale.
 
 ## Build tiers: standard, or `--parity`
@@ -53,13 +57,14 @@ gates because a number looked improvable: it stops by step 4's rule and reports 
 then wants it closer, the next run is `--parity`, and the brief, spec, traces and build script carry over. A parity
 request is never quietly reduced to a standard build.
 
-All tools run through one launcher (Node 18+), which finds Blender the same way bt-unwrap does (`--blender <path>`,
-then `$BLENDER`, then `blender` on PATH, then the usual install folders):
+All tools run through one launcher (Node 18+). It finds Blender through `scripts/blender-launch.mjs`, which bt-unwrap's
+launcher shares (`--blender <path>`, then `$BLENDER`, then `blender` on PATH, then the usual install folders):
 
 ```
 node <skill>/scripts/bt-blender.mjs <tool> [options]     # prints ONE JSON line; exit 0 pass, 1 gate failed / error, 2 bad options
 node <skill>/scripts/bt-blender.mjs <tool> --help        # the tool's options
 node <skill>/scripts/bt-blender.mjs run build.py [args]  # your own build script, construction kit importable
+node <skill>/scripts/bt-blender.mjs unwrap <model> [...]  # the bt-unwrap skill's pipeline, run as is (its own process)
 node <skill>/scripts/bt-blender.mjs --list | --which-blender
 ```
 
@@ -85,6 +90,7 @@ The result is the stdout line starting `BT_BLENDER_RESULT `. Your own build scri
 | `export` | `export_asset.py` | both | glTF / GLB or Unity FBX by case, instances, compression, re-import size check, glTF summary, Khronos validation. |
 | `validate-gltf` | `validate_gltf.mjs` | both | Khronos glTF-Validator only (Node, no Blender). |
 | `run` | your script | both | Your build script with `construction_kit` importable. |
+| `unwrap` | bt-unwrap's launcher | both | Repair, re-UV and re-texture an existing model (an AI-generated GLB): the **bt-unwrap** skill, run as a separate process with every option passed through (`unwrap --help`). Its options and procedure are in bt-unwrap's SKILL.md; it prints bt-unwrap's own output, not one JSON line. |
 | `view-consistency` | `view_consistency.py` | parity | Do the reference views agree with each other and with the known size? |
 | `blueprint` | `blueprint.py` | parity | The reference views as image planes at world scale in their view planes, a camera per view, the known-size box; with `--model`, the model drawn over every reference. |
 | `trace-adherence` | `trace_adherence.py` | parity | Does the stamped geometry really follow the traces: outline distance per view (mean / p95 / max, px and m, stretches over tolerance) and named curves to the surface? |

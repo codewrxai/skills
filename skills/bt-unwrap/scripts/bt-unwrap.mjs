@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * bt-unwrap launcher: finds Blender on macOS, Windows or Linux and runs the bt-unwrap pipeline headless.
+ * bt-unwrap launcher: finds Blender on macOS, Windows or Linux (through bt-blender's shared `blender-launch.mjs`)
+ * and runs the bt-unwrap pipeline headless. `node bt-blender.mjs unwrap …` runs this same launcher.
  *
  *   node bt-unwrap.mjs <model> [options]          run (see --help for every option)
  *   node bt-unwrap.mjs --help                     list every option
@@ -12,74 +13,22 @@
  *
  * Exit code: the pipeline's — 0 done, 1 failed, 2 bad options.
  */
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Folder holding this launcher; the Blender pipeline lives in its `blender/` subfolder. */
 const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
+
+/** Finding Blender is shared with bt-blender: its module, in the bt-blender skill installed beside this one. */
+const BLENDER_LAUNCH_MODULE = path.join(SCRIPT_DIRECTORY, '..', '..', 'bt-blender', 'scripts', 'blender-launch.mjs');
 
 /** The Python entry point Blender runs. */
 const PIPELINE_SCRIPT = path.join(SCRIPT_DIRECTORY, 'blender', 'bt_unwrap.py');
 
 /** Lines from Blender worth showing when not --verbose: our own progress plus anything that looks like a failure. */
 const IMPORTANT_LINE = /^bt-unwrap:|Traceback|Error|error:|^\s+File "/;
-
-/**
- * Lists the places Blender is usually installed on this platform, newest version first.
- * @returns {string[]} Candidate executable paths (may not exist).
- */
-function installedBlenderCandidates() {
-    if (process.platform === 'darwin') {
-        return ['/Applications/Blender.app/Contents/MacOS/Blender',
-            path.join(homedir(), 'Applications/Blender.app/Contents/MacOS/Blender')];
-    }
-    if (process.platform === 'win32') {
-        const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
-            .map((root) => path.join(root, 'Blender Foundation'));
-        const candidates = [];
-        for (const root of roots) {
-            if (!existsSync(root)) continue;
-            const versions = readdirSync(root).filter((name) => name.toLowerCase().startsWith('blender'))
-                .sort((first, second) => second.localeCompare(first, undefined, { numeric: true }));
-            candidates.push(...versions.map((name) => path.join(root, name, 'blender.exe')));
-        }
-        return candidates;
-    }
-    const optFolders = existsSync('/opt') ? readdirSync('/opt').filter((name) => name.startsWith('blender'))
-        .map((name) => path.join('/opt', name, 'blender')) : [];
-    return ['/usr/bin/blender', '/usr/local/bin/blender', '/snap/bin/blender', ...optFolders];
-}
-
-/**
- * Checks whether a command resolves on PATH.
- * @param {string} command - Command name.
- * @returns {boolean} True when it runs.
- */
-function isOnPath(command) {
-    const probe = spawnSync(command, ['--version'], { stdio: 'ignore' });
-    return probe.status === 0;
-}
-
-/**
- * Picks the Blender executable to use.
- * @param {string | undefined} explicitPath - Path from --blender.
- * @returns {string} The executable.
- * @throws {Error} When no Blender can be found.
- */
-function findBlender(explicitPath) {
-    const configured = explicitPath || process.env.BLENDER;
-    if (configured) {
-        if (!existsSync(configured)) throw new Error(`Blender not found at ${configured}`);
-        return configured;
-    }
-    if (isOnPath('blender')) return 'blender';
-    const installed = installedBlenderCandidates().find((candidate) => existsSync(candidate));
-    if (installed) return installed;
-    throw new Error('Blender not found. Install Blender 4.2+ (5.x recommended), or pass --blender <path> / set BLENDER.');
-}
 
 /**
  * Splits launcher-only options from the options meant for the pipeline.
@@ -135,6 +84,11 @@ function relayLines(stream, destination, showEverything) {
  */
 async function main() {
     const { blenderPath, verbose, whichBlender, pipelineArguments } = parseLauncherArguments(process.argv.slice(2));
+    if (!existsSync(BLENDER_LAUNCH_MODULE)) {
+        process.stderr.write(`bt-unwrap: needs the bt-blender skill installed beside it (expected ${BLENDER_LAUNCH_MODULE}) — reinstall the skills with bt-agent\n`);
+        return 1;
+    }
+    const { blenderEnvironment, findBlender } = await import(pathToFileURL(BLENDER_LAUNCH_MODULE).href);
     let blender;
     try {
         blender = findBlender(blenderPath);
@@ -149,7 +103,7 @@ async function main() {
     const wantsHelp = pipelineArguments.length === 0 || pipelineArguments.includes('--help') || pipelineArguments.includes('-h');
     const blenderArguments = ['--background', '--factory-startup', '--python-exit-code', '1',
         '--python', PIPELINE_SCRIPT, '--', ...(pipelineArguments.length ? pipelineArguments : ['--help'])];
-    const environment = verbose ? { ...process.env, BT_UNWRAP_TRACEBACK: '1' } : process.env;
+    const environment = blenderEnvironment(verbose ? { BT_UNWRAP_TRACEBACK: '1' } : {});
     const child = spawn(blender, blenderArguments, { stdio: ['ignore', 'pipe', 'pipe'], env: environment });
     relayLines(child.stdout, process.stdout, verbose || wantsHelp);
     relayLines(child.stderr, process.stderr, verbose || wantsHelp);

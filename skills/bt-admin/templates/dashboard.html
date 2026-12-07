@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents Dashboard</title>
+<!--
+  Agents Dashboard — everything the bt-* skills left under this project's .agents/ folder, in one place.
+
+  This page is a fixed template: bt-admin's helper copies it to .agents/dashboard.html and writes the data beside it,
+  .agents/dashboard.js (`window.AGENTS_INVENTORY = <strict JSON>;`). Never hand-edit either.
+  Opened from disk it is a snapshot: tick items to build a `/bt-admin clean …` command to copy.
+  Served by `agents.mjs serve` (window.AGENTS_SERVER is set) the Delete buttons delete for real, after a confirm.
+  No frame loop, no network beyond the local server.
+-->
+<style>
+  :root {
+    --bg: #0b0f14;
+    --bg-raised: #121821;
+    --bg-sunken: #080b0f;
+    --line: #1f2935;
+    --line-strong: #2c3a4a;
+    --text: #e6edf3;
+    --text-muted: #8b98a8;
+    --text-faint: #5d6b7c;
+    --accent: #5cc8ff;
+    --accent-soft: rgba(92, 200, 255, 0.12);
+    --done: #3fd18b;
+    --done-soft: rgba(63, 209, 139, 0.12);
+    --active: #ffb547;
+    --active-soft: rgba(255, 181, 71, 0.14);
+    --failed: #ff6b6b;
+    --failed-soft: rgba(255, 107, 107, 0.14);
+    --pending: #8b98a8;
+    --pending-soft: rgba(139, 152, 168, 0.14);
+    --radius: 14px;
+    --radius-small: 8px;
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px rgba(0, 0, 0, 0.35);
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f7fa;
+      --bg-raised: #ffffff;
+      --bg-sunken: #eceff3;
+      --line: #dde3ea;
+      --line-strong: #c7d0da;
+      --text: #111821;
+      --text-muted: #556274;
+      --text-faint: #8593a3;
+      --accent: #0a7bbd;
+      --accent-soft: rgba(10, 123, 189, 0.10);
+      --done: #0f9d58;
+      --done-soft: rgba(15, 157, 88, 0.10);
+      --active: #c27400;
+      --active-soft: rgba(194, 116, 0, 0.12);
+      --failed: #d33b3b;
+      --failed-soft: rgba(211, 59, 59, 0.10);
+      --pending: #6b7a8c;
+      --pending-soft: rgba(107, 122, 140, 0.12);
+      --shadow: 0 1px 2px rgba(17, 24, 33, 0.05), 0 8px 24px rgba(17, 24, 33, 0.06);
+      color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-sans); }
+  main { max-width: 1240px; margin: 0 auto; padding: 32px 24px 120px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono { font-family: var(--font-mono); font-size: 12.5px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  h2 { margin: 36px 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+
+  .masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .masthead p { margin: 6px 0 0; color: var(--text-muted); }
+  .mode { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--line-strong); color: var(--text-muted); }
+  .mode::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pending); }
+  .mode.live { color: var(--done); border-color: var(--done); background: var(--done-soft); }
+  .mode.live::before { background: var(--done); }
+
+  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 24px; }
+  .kind-card { text-align: left; cursor: pointer; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text); box-shadow: var(--shadow); font: inherit; transition: border-color 0.15s ease, background-color 0.15s ease; }
+  .kind-card:hover { border-color: var(--line-strong); }
+  .kind-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .kind-card .label { color: var(--text-muted); font-size: 12.5px; }
+  .kind-card .count { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .kind-card .size { color: var(--text-faint); font-size: 12.5px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 24px 0 12px; }
+  .toolbar input, .toolbar select, button.action { font: inherit; color: var(--text); background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-small); padding: 7px 10px; }
+  .toolbar input[type="search"] { flex: 1 1 220px; min-width: 180px; }
+  button.action { cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+  button.action:hover:not(:disabled) { border-color: var(--accent); }
+  button.action:disabled { opacity: 0.45; cursor: default; }
+  button.action.danger { border-color: var(--failed); color: var(--failed); }
+  button.action.danger:hover:not(:disabled) { background: var(--failed-soft); }
+  button.action.primary { border-color: var(--accent); color: var(--accent); }
+
+  .table-wrap { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg-raised); box-shadow: var(--shadow); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); background: var(--bg-sunken); }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--accent-soft); }
+  td.numeric, th.numeric { text-align: right; white-space: nowrap; }
+  td.select, th.select { width: 36px; }
+  .item-title { font-weight: 600; }
+  .item-id { color: var(--text-faint); }
+  .notes { margin-top: 4px; color: var(--text-muted); font-size: 12.5px; }
+  .guard { margin-top: 4px; color: var(--active); font-size: 12.5px; }
+  .guard::before { content: "⚠ "; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; background: var(--pending-soft); color: var(--pending); }
+  .pill.done { background: var(--done-soft); color: var(--done); }
+  .pill.active { background: var(--active-soft); color: var(--active); }
+  .pill.failed { background: var(--failed-soft); color: var(--failed); }
+  .kind-tag { color: var(--text-muted); font-size: 12.5px; white-space: nowrap; }
+  .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .row-actions button.action, .row-actions a.action { padding: 4px 9px; font-size: 12.5px; border: 1px solid var(--line-strong); border-radius: var(--radius-small); }
+  .empty { padding: 40px; text-align: center; color: var(--text-muted); }
+
+  .unmanaged { list-style: none; margin: 0; padding: 0; border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+  .unmanaged li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px dashed var(--line); color: var(--text-muted); }
+  .unmanaged li:last-child { border-bottom: none; }
+
+  .selection-bar { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 140%); display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow); transition: transform 0.2s ease; max-width: calc(100% - 32px); }
+  .selection-bar.visible { transform: translate(-50%, 0); }
+  .selection-bar code { max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+  .toast { position: fixed; top: 20px; right: 20px; padding: 10px 14px; border-radius: var(--radius-small); background: var(--bg-raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow); opacity: 0; transform: translateY(-8px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; max-width: 420px; }
+  .toast.visible { opacity: 1; transform: translateY(0); }
+  .footnote { margin-top: 28px; color: var(--text-faint); font-size: 12.5px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script src="dashboard.js"></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <div>
+      <h1>Agents Dashboard</h1>
+      <p id="summary"></p>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span id="mode" class="mode"></span>
+      <button id="refresh" class="action" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <section class="kinds" id="kinds" aria-label="Kinds of work"></section>
+
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search title, id or notes…" aria-label="Search">
+    <select id="status-filter" aria-label="Status"></select>
+    <select id="age-filter" aria-label="Last changed">
+      <option value="0">Any age</option>
+      <option value="7">Untouched 7+ days</option>
+      <option value="30">Untouched 30+ days</option>
+      <option value="90">Untouched 90+ days</option>
+    </select>
+    <button id="select-visible" class="action" type="button">Select shown</button>
+    <button id="clear-selection" class="action" type="button">Clear</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="select"><input id="select-all" type="checkbox" aria-label="Select every row shown"></th>
+          <th>Work</th>
+          <th>Kind</th>
+          <th>Status</th>
+          <th class="numeric">Size</th>
+          <th class="numeric">Last changed</th>
+          <th class="numeric">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <section id="unmanaged-section" hidden>
+    <h2>Not managed — never deleted here</h2>
+    <ul class="unmanaged" id="unmanaged"></ul>
+  </section>
+
+  <p class="footnote" id="footnote"></p>
+</main>
+
+<div class="selection-bar" id="selection-bar" role="region" aria-label="Selection">
+  <span id="selection-summary"></span>
+  <code id="selection-command"></code>
+  <button id="selection-action" class="action danger" type="button"></button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /** Status values that read as finished, in progress or failed; anything else shows neutral. */
+  const STATUS_TONES = {
+    done: ['complete', 'done', 'specified', 'planned'],
+    active: ['in-progress', 'running', 'paused', 'parked', 'incomplete', 'stopped'],
+    failed: ['failed'],
+  };
+  /** How long a toast stays on screen, in milliseconds. */
+  const TOAST_DURATION_MS = 4000;
+  /** Bytes in a kilobyte, for readable sizes. */
+  const BYTES_PER_KILOBYTE = 1024;
+  /** The local server's details when this page is served; absent when opened from disk. */
+  const server = window.AGENTS_SERVER || null;
+
+  /** The inventory being shown. */
+  let inventory = window.AGENTS_INVENTORY || { items: [], kinds: [], unmanaged: [], totals: { items: 0, bytes: 0 } };
+  /** Ids of the ticked rows. */
+  const selectedIds = new Set();
+  /** The kind the cards filter by, or '' for every kind. */
+  let kindFilter = '';
+  /** The pending toast's timer. */
+  let toastTimer = 0;
+
+  const elements = {
+    summary: document.getElementById('summary'),
+    mode: document.getElementById('mode'),
+    refresh: document.getElementById('refresh'),
+    kinds: document.getElementById('kinds'),
+    search: document.getElementById('search'),
+    statusFilter: document.getElementById('status-filter'),
+    ageFilter: document.getElementById('age-filter'),
+    selectVisible: document.getElementById('select-visible'),
+    clearSelection: document.getElementById('clear-selection'),
+    selectAll: document.getElementById('select-all'),
+    rows: document.getElementById('rows'),
+    unmanagedSection: document.getElementById('unmanaged-section'),
+    unmanaged: document.getElementById('unmanaged'),
+    footnote: document.getElementById('footnote'),
+    selectionBar: document.getElementById('selection-bar'),
+    selectionSummary: document.getElementById('selection-summary'),
+    selectionCommand: document.getElementById('selection-command'),
+    selectionAction: document.getElementById('selection-action'),
+    toast: document.getElementById('toast'),
+  };
+
+  /**
+   * A byte count as a short readable size.
+   * @param {number} bytes The size.
+   * @returns {string}
+   */
+  function formatBytes(bytes) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let value = bytes || 0;
+    let unit = 0;
+    while (value >= BYTES_PER_KILOBYTE && unit < units.length - 1) {
+      value /= BYTES_PER_KILOBYTE;
+      unit += 1;
+    }
+    return `${unit ? value.toFixed(1) : value} ${units[unit]}`;
+  }
+
+  /**
+   * How long ago an item last changed, in words.
+   * @param {object} item The item.
+   * @returns {string}
+   */
+  function formatAge(item) {
+    if (item.ageDays === 0) return 'today';
+    if (item.ageDays === 1) return 'yesterday';
+    return `${item.ageDays} days ago`;
+  }
+
+  /**
+   * Escapes text for HTML.
+   * @param {unknown} value The text.
+   * @returns {string}
+   */
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+  }
+
+  /**
+   * The colour family of a status.
+   * @param {string} status The status.
+   * @returns {string} A pill class, or ''.
+   */
+  function statusTone(status) {
+    const tone = Object.keys(STATUS_TONES).find((key) => STATUS_TONES[key].includes(String(status).toLowerCase()));
+    return tone || '';
+  }
+
+  /**
+   * The items the filters let through.
+   * @returns {object[]}
+   */
+  function visibleItems() {
+    const query = elements.search.value.trim().toLowerCase();
+    const status = elements.statusFilter.value;
+    const minimumAgeDays = Number(elements.ageFilter.value);
+    return inventory.items.filter((item) => {
+      if (kindFilter && item.kind !== kindFilter) return false;
+      if (status && String(item.status) !== status) return false;
+      if (minimumAgeDays && item.ageDays < minimumAgeDays) return false;
+      if (!query) return true;
+      const haystack = [item.title, item.id, item.kind, item.status, ...(item.notes || [])].join(' ').toLowerCase();
+      return haystack.includes(query);
+    });
+  }
+
+  /** Draws the header, the kind cards and the status choices. */
+  function renderSummary() {
+    const generated = inventory.generatedAt ? new Date(inventory.generatedAt).toLocaleString() : '—';
+    const itemCount = inventory.totals.items;
+    elements.summary.textContent = `${inventory.project || 'Project'} · ${itemCount} item${itemCount === 1 ? '' : 's'} · ${formatBytes(inventory.totals.bytes)} · as of ${generated}`;
+    elements.mode.textContent = server ? 'Live — deletes from this page' : 'Snapshot — copy commands';
+    elements.mode.classList.toggle('live', Boolean(server));
+    elements.footnote.innerHTML = server
+      ? 'Served by <code>bt-admin serve</code> on this machine only. Deleting removes files from <code>.agents/</code>; tracked files come back with git until the deletion is committed.'
+      : 'Opened from disk: tick items and copy the <code>/bt-admin clean …</code> command into your agent, or run <code>/bt-admin serve</code> to delete from this page. Run <code>/bt-admin</code> again to refresh this snapshot.';
+
+    const allCard = { kind: '', label: 'Everything', count: inventory.totals.items, bytes: inventory.totals.bytes };
+    elements.kinds.innerHTML = [allCard, ...inventory.kinds].map((kind) => `
+      <button type="button" class="kind-card" data-kind="${escapeHtml(kind.kind)}" aria-pressed="${kind.kind === kindFilter}" title="${escapeHtml(kind.skill || '')}">
+        <div class="label">${escapeHtml(kind.label)}</div>
+        <div class="count">${kind.count}</div>
+        <div class="size">${formatBytes(kind.bytes)}</div>
+      </button>`).join('');
+
+    const statuses = [...new Set(inventory.items.map((item) => String(item.status)))].sort();
+    const chosen = elements.statusFilter.value;
+    elements.statusFilter.innerHTML = '<option value="">Any status</option>' + statuses.map((status) => `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join('');
+    elements.statusFilter.value = statuses.includes(chosen) ? chosen : '';
+  }
+
+  /** Draws the table rows for the current filters. */
+  function renderRows() {
+    const items = visibleItems();
+    if (!items.length) {
+      const message = inventory.items.length ? 'Nothing matches these filters.' : 'Nothing under .agents/ yet — the bt-* skills will fill it.';
+      elements.rows.innerHTML = `<tr><td colspan="7" class="empty">${message}</td></tr>`;
+    } else {
+      elements.rows.innerHTML = items.map(rowHtml).join('');
+    }
+    elements.selectAll.checked = items.length > 0 && items.every((item) => selectedIds.has(item.id));
+  }
+
+  /**
+   * One row of the table.
+   * @param {object} item The item.
+   * @returns {string}
+   */
+  function rowHtml(item) {
+    const openLink = item.open ? `<a class="action" href="${escapeHtml(item.open)}" target="_blank" rel="noopener">Open</a>` : '';
+    const deleteLabel = server ? 'Delete' : 'Copy';
+    const notes = (item.notes || []).length ? `<div class="notes">${escapeHtml(item.notes.join(' · '))}</div>` : '';
+    const guard = item.guard ? `<div class="guard">${escapeHtml(item.guard)}</div>` : '';
+    return `<tr>
+      <td class="select"><input type="checkbox" data-select="${escapeHtml(item.id)}" ${selectedIds.has(item.id) ? 'checked' : ''} aria-label="Select ${escapeHtml(item.title)}"></td>
+      <td><div class="item-title">${escapeHtml(item.title)}</div><div class="item-id mono">.agents/${escapeHtml(item.id)}</div>${notes}${guard}</td>
+      <td class="kind-tag">${escapeHtml(item.kind)}</td>
+      <td><span class="pill ${statusTone(item.status)}">${escapeHtml(item.status)}</span></td>
+      <td class="numeric">${formatBytes(item.bytes)}<div class="notes">${item.files} file${item.files === 1 ? '' : 's'}</div></td>
+      <td class="numeric" title="${escapeHtml(item.modified)}">${formatAge(item)}</td>
+      <td class="numeric"><div class="row-actions">${openLink}<button type="button" class="action ${server ? 'danger' : ''}" data-delete="${escapeHtml(item.id)}">${deleteLabel}</button></div></td>
+    </tr>`;
+  }
+
+  /** Draws the entries bt-admin does not manage. */
+  function renderUnmanaged() {
+    const entries = inventory.unmanaged || [];
+    elements.unmanagedSection.hidden = entries.length === 0;
+    elements.unmanaged.innerHTML = entries.map((entry) => `
+      <li><span><code>.agents/${escapeHtml(entry.path)}</code> — ${escapeHtml(entry.note)}</span><span>${formatBytes(entry.bytes)}</span></li>`).join('');
+  }
+
+  /**
+   * The `/bt-admin clean …` command for some items; guarded ones need --force.
+   * @param {object[]} items The items.
+   * @returns {string}
+   */
+  function cleanCommand(items) {
+    const needsForce = items.some((item) => item.guard);
+    return `/bt-admin clean ${items.map((item) => item.id).join(' ')}${needsForce ? ' --force' : ''}`;
+  }
+
+  /** Shows or hides the selection bar for the ticked rows. */
+  function renderSelection() {
+    const items = inventory.items.filter((item) => selectedIds.has(item.id));
+    elements.selectionBar.classList.toggle('visible', items.length > 0);
+    if (!items.length) return;
+    const bytes = items.reduce((sum, item) => sum + item.bytes, 0);
+    elements.selectionSummary.textContent = `${items.length} selected · ${formatBytes(bytes)}`;
+    elements.selectionCommand.textContent = server ? '' : cleanCommand(items);
+    elements.selectionCommand.hidden = Boolean(server);
+    elements.selectionAction.textContent = server ? `Delete ${items.length}` : 'Copy command';
+    elements.selectionAction.className = `action ${server ? 'danger' : 'primary'}`;
+  }
+
+  /** Redraws everything. */
+  function render() {
+    const knownIds = new Set(inventory.items.map((item) => item.id));
+    [...selectedIds].filter((id) => !knownIds.has(id)).forEach((id) => selectedIds.delete(id));
+    renderSummary();
+    renderRows();
+    renderUnmanaged();
+    renderSelection();
+  }
+
+  /**
+   * Shows a short message.
+   * @param {string} message The message.
+   */
+  function showToast(message) {
+    elements.toast.textContent = message;
+    elements.toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => elements.toast.classList.remove('visible'), TOAST_DURATION_MS);
+  }
+
+  /**
+   * Copies text to the clipboard, falling back to a prompt where the page may not write it (some file:// pages).
+   * @param {string} text The text.
+   */
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied — paste it into your agent.');
+    } catch {
+      window.prompt('Copy this command:', text);
+    }
+  }
+
+  /**
+   * Deletes items through the local server after the user confirms, then shows the new inventory.
+   * @param {object[]} items The items.
+   */
+  async function deleteThroughServer(items) {
+    const bytes = items.reduce((sum, item) => sum + item.bytes, 0);
+    const guarded = items.filter((item) => item.guard);
+    const lines = items.map((item) => `• .agents/${item.id}${item.guard ? `  ⚠ ${item.guard}` : ''}`);
+    const question = `Delete ${items.length} item${items.length === 1 ? '' : 's'} (${formatBytes(bytes)})?\n\n${lines.join('\n')}${guarded.length ? '\n\nSome are guarded — they are deleted anyway.' : ''}`;
+    if (!window.confirm(question)) return;
+    const response = await fetch('/api/delete', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-agents-token': server.token },
+      body: JSON.stringify({ ids: items.map((item) => item.id), force: guarded.length > 0 }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      showToast(`Not deleted: ${result.error || response.status}`);
+      return;
+    }
+    items.forEach((item) => selectedIds.delete(item.id));
+    inventory = result.inventory;
+    render();
+    const skipped = result.skipped.length ? ` · ${result.skipped.length} skipped` : '';
+    showToast(`Deleted ${result.deleted.length} · freed ${formatBytes(result.freedBytes)}${skipped}`);
+  }
+
+  /**
+   * Deletes (served) or copies the command for (from disk) some items.
+   * @param {object[]} items The items.
+   */
+  function actOn(items) {
+    if (!items.length) return;
+    if (server) {
+      deleteThroughServer(items).catch((error) => showToast(`Not deleted: ${error.message}`));
+      return;
+    }
+    copyText(cleanCommand(items));
+  }
+
+  /** Reloads the inventory: a fresh scan when served, the page itself when opened from disk. */
+  async function refresh() {
+    if (!server) {
+      window.location.reload();
+      return;
+    }
+    const response = await fetch('/dashboard.js', { cache: 'no-store' });
+    const text = await response.text();
+    inventory = JSON.parse(text.slice(text.indexOf('=') + 1).trim().replace(/;\s*$/, ''));
+    render();
+    showToast('Refreshed.');
+  }
+
+  elements.kinds.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-kind]');
+    if (!card) return;
+    kindFilter = card.dataset.kind === kindFilter ? '' : card.dataset.kind;
+    render();
+  });
+  elements.rows.addEventListener('change', (event) => {
+    const id = event.target.dataset.select;
+    if (!id) return;
+    if (event.target.checked) selectedIds.add(id);
+    else selectedIds.delete(id);
+    renderRows();
+    renderSelection();
+  });
+  elements.rows.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-delete]');
+    if (!button) return;
+    actOn(inventory.items.filter((item) => item.id === button.dataset.delete));
+  });
+  elements.selectAll.addEventListener('change', () => {
+    visibleItems().forEach((item) => (elements.selectAll.checked ? selectedIds.add(item.id) : selectedIds.delete(item.id)));
+    renderRows();
+    renderSelection();
+  });
+  elements.selectVisible.addEventListener('click', () => {
+    visibleItems().filter((item) => !item.guard).forEach((item) => selectedIds.add(item.id));
+    renderRows();
+    renderSelection();
+  });
+  elements.clearSelection.addEventListener('click', () => {
+    selectedIds.clear();
+    renderRows();
+    renderSelection();
+  });
+  elements.selectionAction.addEventListener('click', () => actOn(inventory.items.filter((item) => selectedIds.has(item.id))));
+  elements.refresh.addEventListener('click', () => refresh().catch((error) => showToast(`Refresh failed: ${error.message}`)));
+  [elements.search, elements.statusFilter, elements.ageFilter].forEach((control) => control.addEventListener('input', renderRows));
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ Turn a short feature idea into a spec file that `bt-plan` can plan from. Follow 
 
 ## Step 1. Arguments and name
 
-From the flag-stripped brief derive `feature_title` (Title Case), `feature_slug` (lowercase kebab-case, `a-z 0-9 -` only, max 40 chars) and `branch_name` = the branch currently checked out (`git rev-parse --abbrev-ref HEAD`; empty without git), recorded for reference only. If a folder of that name already exists in `.agents/specs/`, `.agents/complete/`, `.agents/followup/` or anywhere under `.agents/archived/` (the user moves finished features from `specs/` to `complete/` for review, to `followup/` while follow-ups are still open, and later on to `archived/`), append `-02`, `-03` … to the slug, so any of them can be moved back. If you cannot infer a sensible title, ask. Make a first estimate of the feature's `size` (defined in Step 5) — it sizes the research in Step 2.
+From the flag-stripped brief derive `feature_title` (Title Case), `feature_slug` (lowercase kebab-case, `a-z 0-9 -` only, max 40 chars) and `branch_name` = the branch currently checked out (`git rev-parse --abbrev-ref HEAD`; empty without git), recorded for reference only. If a folder of that name already exists in `.agents/specs/`, append `-02`, `-03` … to the slug. If you cannot infer a sensible title, ask. Make a first estimate of the feature's `size` (defined in Step 5) — it sizes the research in Step 2.
 
 **Never touch git.** Do not create, switch or delete a branch, and never commit, stage, stash or discard anything: the spec is written on whatever branch is checked out, and uncommitted or untracked files are the user's, left exactly as they are. The user creates branches and commits when they choose. Without git (no binary, a sandboxed host such as the Babylon Toolkit App Builder), leave `branch_name` empty and do not mention git.
 
@@ -82,7 +82,7 @@ Interview the user until the design is decided, after Steps 2–3 so questions a
   recon/            copies of the recons the brief cites (`using @…_recon.md`), when it cites any
 ```
 
-Print `✍️ [bt-spec] Drafting .agents/specs/<feature_slug>/documents/<feature_slug>_spec.md …`, then make sure the default `.agents` folders exist — `.agents/specs/`, `.agents/complete/`, `.agents/archived/`, `.agents/followup/`, `.agents/profile/` and `.agents/recon/`, each with an empty `.gitkeep` (write only the ones missing; never touch what a folder holds), and write the spec to `.agents/specs/<feature_slug>/documents/<feature_slug>_spec.md` (creating the folders) using the project's `FEATURE.md` template if it exists (add any header field or section below that it lacks), otherwise this structure. No implementation detail or code examples. Then go straight to Step 6 for this feature.
+Print `✍️ [bt-spec] Drafting .agents/specs/<feature_slug>/documents/<feature_slug>_spec.md …`, then make sure the default `.agents` folders exist — `.agents/specs/`, `.agents/profile/` and `.agents/recon/`, each with an empty `.gitkeep` (write only the ones missing; never touch what a folder holds), and write the spec to `.agents/specs/<feature_slug>/documents/<feature_slug>_spec.md` (creating the folders) using the project's `FEATURE.md` template if it exists (add any header field or section below that it lacks), otherwise this structure. No implementation detail or code examples. Then go straight to Step 6 for this feature.
 
 ```markdown
 # Spec for <feature-name>

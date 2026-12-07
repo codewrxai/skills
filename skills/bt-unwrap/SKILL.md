@@ -178,7 +178,8 @@ One command runs the whole clean-up in headless Blender:
 
 1. **Import** any supported format.
 2. **Orient and size.** Turn the model so its front faces glTF +Z. With straight references, the forward axis is
-   **detected** by fitting the model's silhouette into every view. Then scale it to real size and set the origin.
+   **detected** by fitting the model's silhouette into every view. Then scale it to real size and set the origin
+   (fitted again after step 3 when the repair removed debris or loose geometry, so neither skews the size).
 3. **Repair geometry.** Merge duplicate vertices, dissolve zero-area faces, delete loose geometry and
    floating debris, optionally fill holes, make normals point outward, and set clean shading.
 4. **Decimate** to the face budget. A full-detail copy is kept, and its detail is baked into the normal map.
@@ -218,7 +219,9 @@ take — and only where those images agree with the geometry.
 
 ## Requirements
 
-- **Blender 4.2+** (5.x recommended). The launcher finds it on macOS, Windows and Linux.
+- **Blender 4.2+** (5.x recommended). The launcher finds it on macOS, Windows and Linux, through bt-blender's
+  `scripts/blender-launch.mjs`: **the bt-blender skill must be installed beside this one** (bt-agent installs every
+  skill together). `node <bt-blender>/scripts/bt-blender.mjs unwrap <model> [options]` runs this same pipeline.
 - **Node 18+** for the launcher. Nothing to install: the pipeline uses the numpy bundled with Blender.
 - Scripts live in `<skilldir>/scripts/`: the launcher `bt-unwrap.mjs` and the pipeline `blender/*.py`.
   Resolve `<skilldir>` as the folder that holds this SKILL.md. Always copy the whole `scripts/` folder with it.

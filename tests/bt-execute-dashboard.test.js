@@ -316,7 +316,7 @@ function makeFollowUpProject() {
     fs.writeFileSync(path.join(folder, 'documents', `${slug}_dashboard.js`), `window.FEATURE_DASHBOARD = ${JSON.stringify(data)};\n`);
     return folder;
   };
-  const source = makeFeature('complete', 'kart-shadows', { status: 'complete', feature: { title: 'Kart Shadows', slug: 'kart-shadows' }, phases: [], followUps: ['The GO! banner stays up on clients.', 'Held items cast their own shadows.'] });
+  const source = makeFeature('specs', 'kart-shadows', { status: 'complete', feature: { title: 'Kart Shadows', slug: 'kart-shadows' }, phases: [], followUps: ['The GO! banner stays up on clients.', 'Held items cast their own shadows.'] });
   const target = makeFeature('specs', 'banner-fix', { status: 'specified', feature: { title: 'Banner Fix', slug: 'banner-fix' }, phases: [], documents: [] });
   return { root, source, target };
 }
@@ -340,8 +340,8 @@ test('addresses marks the source follow-ups specced, and the feature\'s progress
   assert.deepEqual([banner.status, banner.addressedBy.folder, banner.addressedBy.title], ['specced', '.agents/specs/banner-fix', 'Banner Fix']);
   assert.equal(items.status, undefined);
   const feature = readFeature(target);
-  assert.deepEqual(feature.feature.addresses, [{ folder: '.agents/complete/kart-shadows', slug: 'kart-shadows', ids: ['F1'] }]);
-  assert.ok(feature.documents.some((document) => document.label === 'Source follow-ups' && document.path === '../../complete/kart-shadows/documents/kart-shadows_followups.md'));
+  assert.deepEqual(feature.feature.addresses, [{ folder: '.agents/specs/kart-shadows', slug: 'kart-shadows', ids: ['F1'] }]);
+  assert.ok(feature.documents.some((document) => document.label === 'Source follow-ups' && document.path === '../kart-shadows/documents/kart-shadows_followups.md'));
   assert.equal(runHelper(['status', target, 'in-progress']).status, 0);
   assert.equal(readFeature(source).followUps[0].status, 'in-progress');
   assert.equal(runHelper(['status', target, 'complete']).status, 0);
@@ -351,7 +351,7 @@ test('addresses marks the source follow-ups specced, and the feature\'s progress
   assert.deepEqual(banner.updates, [], 'progress is dated on addressedBy, never logged as a revision');
   const document = fs.readFileSync(path.join(source, 'documents', 'kart-shadows_followups.md'), 'utf8');
   assert.match(document, /- \*\*Status:\*\* Done — addressed by Banner Fix \(`\.agents\/specs\/banner-fix`\)/);
-  assert.match(document, /\/bt-spec Fix F2 from @\.agents\/complete\/kart-shadows/);
+  assert.match(document, /\/bt-spec Fix F2 from @\.agents\/specs\/kart-shadows/);
   assert.doesNotMatch(document, /Fix F1 from/);
 });
 
@@ -361,7 +361,7 @@ test('addresses refuses an id the source does not have, and finds a source the u
   assert.equal(refused.status, 1);
   assert.match(refused.output, /has no follow-up F9 — it has F1, F2/);
   assert.equal(runHelper(['addresses', target, '--source', source, '--ids', 'F1,F2']).status, 0);
-  const moved = path.join(root, '.agents', 'archived', 'shadows', 'kart-shadows');
+  const moved = path.join(root, '.agents', 'moved', 'shadows', 'kart-shadows');
   fs.mkdirSync(path.dirname(moved), { recursive: true });
   fs.renameSync(source, moved);
   const planned = readFeature(target);
@@ -370,7 +370,7 @@ test('addresses refuses an id the source does not have, and finds a source the u
   const checked = runHelper(['check', target]);
   assert.match(checked.output, /kart-shadows: F1 and F2 now planned/);
   assert.deepEqual(readFeature(moved).followUps.map((followUp) => followUp.status), ['planned', 'planned']);
-  assert.equal(readFeature(target).feature.addresses[0].folder, '.agents/archived/shadows/kart-shadows');
+  assert.equal(readFeature(target).feature.addresses[0].folder, '.agents/moved/shadows/kart-shadows');
 });
 
 test('the dashboard page shows an addressed follow-up\'s state and link instead of its spec command', () => {
@@ -397,9 +397,9 @@ test('a Quick Plan that cites follow-ups in its plan is linked by check, and its
   fs.writeFileSync(path.join(target, 'documents', 'banner-fix_dashboard.js'), `window.FEATURE_DASHBOARD = ${JSON.stringify(quickPlan)};\n`);
   fs.writeFileSync(path.join(target, 'documents', 'banner-fix_plan.md'), '# Plan — Banner Fix\n\nQuick Plan for follow-up **F2** of Kart Shadows\n(`.agents/specs/kart-shadows/documents/kart-shadows_followups.md`).\n\nF1 is not part of this plan.\n');
   const checked = runHelper(['check', target]);
-  assert.match(checked.output, /linked from the plan: banner-fix takes on F2 of \.agents\/complete\/kart-shadows/);
+  assert.match(checked.output, /linked from the plan: banner-fix takes on F2 of \.agents\/specs\/kart-shadows/);
   const linked = readFeature(target);
-  assert.deepEqual(linked.feature.addresses, [{ folder: '.agents/complete/kart-shadows', slug: 'kart-shadows', ids: ['F2'] }]);
+  assert.deepEqual(linked.feature.addresses, [{ folder: '.agents/specs/kart-shadows', slug: 'kart-shadows', ids: ['F2'] }]);
   assert.deepEqual(readFeature(source).followUps.map((followUp) => followUp.status), [undefined, 'planned']);
   assert.equal(runHelper(['status', target, 'complete']).status, 0);
   assert.equal(readFeature(source).followUps[1].status, 'done');

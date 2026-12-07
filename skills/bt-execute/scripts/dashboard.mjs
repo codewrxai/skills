@@ -88,7 +88,7 @@ const MAXIMUM_FOLLOW_UP_TITLE = 100;
 const FOLLOW_UP_STATE_FOR_STATUS = { specified: 'specced', planned: 'planned', 'in-progress': 'in-progress', paused: 'in-progress', complete: 'done', incomplete: 'partial' };
 /** How a follow-up's state reads in its update note and in the follow-ups document. */
 const FOLLOW_UP_STATE_LABELS = { open: 'Open', specced: 'Specced', planned: 'Planned', 'in-progress': 'In progress', done: 'Done', partial: 'Partly done' };
-/** How deep under `.agents/` a moved source feature is looked for (`archived/<group>/<slug>` is three). */
+/** How deep under `.agents/` a source feature the user moved by hand is looked for (`<folder>/<group>/<slug>` is three). */
 const MAXIMUM_FEATURE_SEARCH_DEPTH = 4;
 /** Image files a snapshot can show. */
 const SNAPSHOT_IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)$/i;
@@ -874,8 +874,8 @@ function projectRootOf(folder) {
 }
 
 /**
- * Finds a feature folder from where it was recorded, or — when the user has moved it since (`specs/` → `complete/`
- * → `archived/…`) — by its slug anywhere under the project's `.agents/`.
+ * Finds a feature folder from where it was recorded, or — when the user has moved it by hand since — by its slug
+ * anywhere under the project's `.agents/`.
  * @param {string} projectRoot The project root.
  * @param {string} recordedFolder The folder as recorded, from the project root.
  * @param {string} slug The feature's slug (its data file's prefix).

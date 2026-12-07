@@ -111,7 +111,7 @@ PROF="$PROJ/.agents/profile"; TOOLS="$PROF/.tools"                 # shared by e
 SLUG=<slug>; S="$PROF/$SLUG"; DATA="$S/data"; DASHBOARD="$S/dashboard.html"
 ```
 
-One folder per profiled moment — everything a slug's runs produce stays inside it, its recons included, so the folder moves or archives as one piece:
+One folder per profiled moment — everything a slug's runs produce stays inside it, its recons included, so the folder is kept, and cleaned up (`/bt-admin`), as one piece:
 
 ```
 .agents/profile/
@@ -146,7 +146,7 @@ The project is just **the root folder of the web app**: where its source lives (
 ## Phase 0 — Preflight
 
 ```bash
-for folder in specs complete archived followup profile recon; do mkdir -p "$PROJ/.agents/$folder"; [ -e "$PROJ/.agents/$folder/.gitkeep" ] || : > "$PROJ/.agents/$folder/.gitkeep"; done   # the default .agents folders
+for folder in specs profile recon; do mkdir -p "$PROJ/.agents/$folder"; [ -e "$PROJ/.agents/$folder/.gitkeep" ] || : > "$PROJ/.agents/$folder/.gitkeep"; done   # the default .agents folders
 mkdir -p "$TOOLS" "$DATA/runs" "$DATA/logs"
 cp -R "$SKILL_DIR"/scripts/* "$TOOLS/"                                            # refresh on every skill update
 node "$TOOLS/progress.mjs" start "$S" --title "<Project> — <scenario> performance" --brief "<the user's words>" --project "$PROJ" --url "<url, or the dev server's / until known>" --open true

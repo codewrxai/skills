@@ -5,6 +5,7 @@
  *   node bt-blender.mjs <tool> [tool options]        run a tool; prints its one JSON result line
  *   node bt-blender.mjs <tool> --help                the tool's options
  *   node bt-blender.mjs run <script.py> [args]       run your own build script with the construction kit importable
+ *   node bt-blender.mjs unwrap <model> [options]     the bt-unwrap skill's pipeline, run as its own process
  *   node bt-blender.mjs --list                       list the tools as JSON
  *   node bt-blender.mjs --which-blender              print the Blender it would use
  *
@@ -14,11 +15,11 @@
  *
  * Exit code: the tool's: 0 passed, 1 gate failed or error, 2 bad options or unknown tool.
  */
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blenderEnvironment, findBlender } from './blender-launch.mjs';
 
 /** Folder holding this launcher; the Blender tools live in its `blender/` subfolder. */
 const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
@@ -59,61 +60,11 @@ const TOOLS = {
     'export': { script: 'export_asset.py', description: 'export glTF / GLB or Unity FBX, re-import size check, glTF summary and Khronos validation' },
     'validate-gltf': { node: 'validate_gltf.mjs', description: 'Khronos glTF-Validator on a .glb / .gltf (Node only, no Blender)' },
     'run': { description: 'run your own script in Blender with the construction kit importable: run <script.py> [args]' },
+    'unwrap': { description: 'repair, re-UV and re-texture an existing model (an AI-generated GLB): the bt-unwrap skill\'s pipeline, run as is — unwrap --help' },
 };
 
-/**
- * Lists the places Blender is usually installed on this platform, newest version first.
- * @returns {string[]} Candidate executable paths (may not exist).
- */
-function installedBlenderCandidates() {
-    if (process.platform === 'darwin') {
-        return ['/Applications/Blender.app/Contents/MacOS/Blender',
-            path.join(homedir(), 'Applications/Blender.app/Contents/MacOS/Blender')];
-    }
-    if (process.platform === 'win32') {
-        const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
-            .map((root) => path.join(root, 'Blender Foundation'));
-        const candidates = [];
-        for (const root of roots) {
-            if (!existsSync(root)) continue;
-            const versions = readdirSync(root).filter((name) => name.toLowerCase().startsWith('blender'))
-                .sort((first, second) => second.localeCompare(first, undefined, { numeric: true }));
-            candidates.push(...versions.map((name) => path.join(root, name, 'blender.exe')));
-        }
-        return candidates;
-    }
-    const optFolders = existsSync('/opt') ? readdirSync('/opt').filter((name) => name.startsWith('blender'))
-        .map((name) => path.join('/opt', name, 'blender')) : [];
-    return ['/usr/bin/blender', '/usr/local/bin/blender', '/snap/bin/blender', ...optFolders];
-}
-
-/**
- * Checks whether a command resolves on PATH.
- * @param {string} command - Command name.
- * @returns {boolean} True when it runs.
- */
-function isOnPath(command) {
-    const probe = spawnSync(command, ['--version'], { stdio: 'ignore' });
-    return probe.status === 0;
-}
-
-/**
- * Picks the Blender executable to use.
- * @param {string | undefined} explicitPath - Path from --blender.
- * @returns {string} The executable.
- * @throws {Error} When no Blender can be found.
- */
-function findBlender(explicitPath) {
-    const configured = explicitPath || process.env.BLENDER;
-    if (configured) {
-        if (!existsSync(configured)) throw new Error(`Blender not found at ${configured}`);
-        return configured;
-    }
-    if (isOnPath('blender')) return 'blender';
-    const installed = installedBlenderCandidates().find((candidate) => existsSync(candidate));
-    if (installed) return installed;
-    throw new Error('Blender not found. Install Blender (the tools are tested on 5.3), or pass --blender <path> / set BLENDER.');
-}
+/** bt-unwrap's own launcher, in the bt-unwrap skill installed beside this one; `unwrap` hands everything to it. */
+const UNWRAP_LAUNCHER = path.join(SCRIPT_DIRECTORY, '..', '..', 'bt-unwrap', 'scripts', 'bt-unwrap.mjs');
 
 /**
  * Splits launcher-only options from the tool name and the tool's own options.
@@ -222,7 +173,7 @@ function blenderArguments(script, scriptArguments) {
  */
 async function runTool(name, blender, toolArguments, verbose) {
     const wantsHelp = toolArguments.includes('--help') || toolArguments.includes('-h');
-    const environment = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...(verbose ? { BT_BLENDER_TRACEBACK: '1' } : {}) };
+    const environment = blenderEnvironment(verbose ? { BT_BLENDER_TRACEBACK: '1' } : {});
     let result;
     const logTail = [];
     const onStdout = (line) => {
@@ -266,7 +217,7 @@ async function runScript(blender, runArguments, verbose) {
         emit({ ok: false, tool: 'run', error: script ? `script not found: ${path.resolve(script)}` : 'usage: run <script.py> [args]' });
         return EXIT_BAD_OPTIONS;
     }
-    const environment = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+    const environment = blenderEnvironment();
     const relay = (destination) => (line) => {
         if (verbose || !BLENDER_BOILERPLATE.test(line)) destination.write(`${line}\n`);
     };
@@ -297,10 +248,53 @@ async function runNodeTool(name, toolArguments) {
 }
 
 /**
+ * Where the tool name is on the command line: the first argument that is not a launcher option or its value.
+ * @param {string[]} commandLine - Command-line arguments after the script name.
+ * @returns {number} Its index, or -1 when there is none.
+ */
+function toolNameIndex(commandLine) {
+    for (let index = 0; index < commandLine.length; index += 1) {
+        const argument = commandLine[index];
+        if (argument === '--blender') {
+            index += 1;
+            continue;
+        }
+        if (!argument.startsWith('--')) return index;
+    }
+    return -1;
+}
+
+/**
+ * Runs the bt-unwrap skill's own launcher with the user's arguments, relaying its output as it comes. bt-unwrap stays a
+ * separate skill and a separate process: this only gives bt-blender one entry point for it.
+ * @param {string[]} unwrapArguments - Everything after `unwrap`, launcher options (`--blender`, `--verbose`) included.
+ * @returns {Promise<number>} bt-unwrap's exit code.
+ */
+async function runUnwrap(unwrapArguments) {
+    if (!existsSync(UNWRAP_LAUNCHER)) {
+        emit({ ok: false, tool: 'unwrap', error: `the bt-unwrap skill is not installed beside bt-blender (expected ${UNWRAP_LAUNCHER})` });
+        return EXIT_FAILED;
+    }
+    const relay = (destination) => (line) => destination.write(`${line}\n`);
+    const { code, startError } = await runChild(process.execPath, [UNWRAP_LAUNCHER, ...unwrapArguments],
+        relay(process.stdout), relay(process.stderr), process.env);
+    if (startError) {
+        emit({ ok: false, tool: 'unwrap', error: `could not start bt-unwrap: ${startError.message}` });
+        return EXIT_FAILED;
+    }
+    return code;
+}
+
+/**
  * Dispatches the command line.
  * @returns {Promise<number>} Exit code.
  */
 async function main() {
+    const commandLine = process.argv.slice(2);
+    const toolIndex = toolNameIndex(commandLine);
+    if (commandLine[toolIndex] === 'unwrap') {
+        return runUnwrap([...commandLine.slice(0, toolIndex), ...commandLine.slice(toolIndex + 1)]);
+    }
     const { blenderPath, verbose, whichBlender, list, tool, toolArguments } = parseLauncherArguments(process.argv.slice(2));
     if (list) {
         emit({ ok: true, tools: Object.entries(TOOLS).map(([name, entry]) => ({ name, description: entry.description })) });

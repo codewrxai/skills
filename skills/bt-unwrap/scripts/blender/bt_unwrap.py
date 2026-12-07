@@ -17,6 +17,7 @@ import time
 import traceback
 
 SCRIPT_DIRECTORY = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # never leave a __pycache__ in the installed skill folder
 if SCRIPT_DIRECTORY not in sys.path:
     sys.path.insert(0, SCRIPT_DIRECTORY)
 
@@ -34,6 +35,9 @@ import texture_compose  # noqa: E402
 import uv_layout  # noqa: E402
 
 AUTO_MERGE_DISTANCE_FRACTION = 1e-5
+# Cleanup that moves the model's bounds by more than this fraction of its diagonal (debris or loose vertices
+# far from it) gets its size and origin fitted again.
+REFIT_BOUNDS_FRACTION = 1e-4
 DEFAULT_OUTPUT_FORMAT = "glb"
 # Island padding scales with the texture: 8 px at 4096 keeps mip levels clean, 2 px is plenty at 1024.
 PADDING_TEXTURE_DIVISOR = 512
@@ -377,6 +381,7 @@ class Run:
                 self.objects = [mesh_tools.join_meshes(self.objects)]
         self.targets = mesh_tools.mesh_objects(self.objects)
         diagonal = self.model_diagonal()
+        bounds_before = mesh_tools.model_bounds(self.targets)
         merge_distance = options.merge_distance if options.merge_distance is not None \
             else diagonal * AUTO_MERGE_DISTANCE_FRACTION
         results = [mesh_tools.cleanup_mesh(obj, merge_distance, options.debris_faces, options.fix_normals,
@@ -384,6 +389,29 @@ class Run:
         mesh_tools.apply_shading(self.targets, options.shading, options.smooth_angle)
         self.report["steps"]["cleanup"] = {"merge_distance": merge_distance, "per_object": results,
                                            "triangles": mesh_tools.count_triangles(self.targets)}
+        bounds_after = mesh_tools.model_bounds(self.targets)
+        bounds_change = max(np.abs(bounds_after[0] - bounds_before[0]).max(), np.abs(bounds_after[1] - bounds_before[1]).max())
+        if bounds_change > diagonal * REFIT_BOUNDS_FRACTION:
+            self.refit_size_and_origin()
+
+    def refit_size_and_origin(self) -> None:
+        """
+        Fits the size and origin again to the cleaned mesh. They were set before cleanup, so floating debris or loose
+        vertices far from the model skewed them (a --length measured across the debris, an origin under it). The
+        bake sources get the same transform, so they stay exactly on top of the cleaned model.
+        """
+        options = self.options
+        matrix, scale_factor = mesh_tools.scale_and_origin_matrix(self.targets, options.length, options.width,
+                                                                  options.height, options.origin)
+        mesh_tools.transform_model(self.objects + self.sources, matrix)
+        bpy.context.view_layer.update()
+        minimum, maximum = mesh_tools.model_bounds(self.targets)
+        orientation = self.report["steps"]["orientation"]
+        orientation["scale_factor"] = round(orientation["scale_factor"] * scale_factor, 6)
+        orientation["size_meters"] = np.round(maximum - minimum, 4).tolist()
+        orientation["refit_after_cleanup"] = True
+        print(f"bt-unwrap: cleanup removed geometry outside the model; size and origin fitted again "
+              f"({orientation['size_meters']} m)", flush=True)
 
     def decimate(self) -> None:
         """Reduces the model to the face budget (the bake copy keeps the full detail)."""

@@ -1,6 +1,6 @@
 ---
 name: bt-atlas
-description: "The Babylon Toolkit Texture Atlas Skill makes skin sets for TOOLKIT.TextureAtlasSkin — texture variations of any UV-mapped 3D model (characters, creatures, vehicles, props, weapons, buildings) that are drop-in swaps for the same geometry and UVs, switched at runtime by index. Two modes: the default repaints the flat atlas with AI image generation and composites it back strictly inside the UV islands (painterly / organic changes: clothing, skin tones, faces, fur, camo, materials, weathering); `--painter` paints by script in the model's 3D frame from a JSON design (team kits, faction and clan colours, armour trims, creature markings, vehicle liveries, stripes, two-tone splits, numbers, names, text and logos that must read correctly, exact brand colours, palette x style families), so bands run straight across UV seams and decals never mirror, even on mirrored or reused UV islands; rigged models are painted in their rest pose. Use whenever the user wants skins, outfits, colour variants, team or faction looks, liveries or texture variants for a model. Works for any model — not specific to any one asset or genre."
+description: "The Babylon Toolkit Texture Atlas Skill makes skin sets for TOOLKIT.TextureAtlasSkin — texture variations of any UV-mapped 3D model (characters, creatures, vehicles, props, weapons, buildings) that are drop-in swaps for the same geometry and UVs, switched at runtime by index. Two painting modes: the default repaints the flat atlas with AI image generation and composites it back strictly inside the UV islands (painterly / organic changes: clothing, skin tones, faces, fur, camo, materials, weathering); `--painter` paints by script in the model's 3D frame from a JSON design (team kits, faction and clan colours, armour trims, creature markings, vehicle liveries, stripes, two-tone splits, numbers, names, text and logos that must read correctly, exact brand colours, palette x style families), so bands run straight across UV seams and decals never mirror, even on mirrored or reused UV islands; rigged models are painted in their rest pose. `--template` first gives a model hand-paintable UVs — a paint template of a few big, upright, never-mirrored panels at one texel density, packed with left / right pairs side by side, the hidden and underside trim split off on its old UVs, the existing textures re-baked onto it, and a labelled wire sheet and paint kit for people to paint on — when mirrored or fragmented UVs fight a livery, kit or marking design. Use whenever the user wants skins, outfits, colour variants, team or faction looks, liveries or texture variants for a model. Works for any model — not specific to any one asset or genre."
 ---
 
 # What this skill makes
@@ -9,18 +9,21 @@ A **skin set** for `TOOLKIT.TextureAtlasSkin`: N textures for one model, all the
 that the game switches between by index (`setSkinIndex`). Any model qualifies — a character's outfits, a team's kits,
 a creature's colour morphs, a weapon's finishes, a vehicle's liveries, a building's paint schemes. Both modes produce
 the same kind of output; they differ only in how the slices are painted. Deliver them the same way either way
-(**Deliver the set**, below).
+(**Deliver the set**, below). A third step, `--template`, prepares the canvas: it gives the model hand-paintable UVs
+that either mode (or a person) then paints on.
 
 # Invocation
 
 ```
 /bt-atlas <base-texture> <uv-layout> <variation-brief>                       # default: AI repaint of the atlas
 /bt-atlas --painter <model> <material>[,<material>] <base-texture> <brief>   # painter mode: painted in 3D by script
+/bt-atlas --template <model> <material> <base-texture>                       # make hand-paintable UVs first
 ```
 - **`<base-texture>`** — the existing skin; defines overall look & feel (painter mode keeps it outside the paint mask).
 - **`<uv-layout>`** — the wireframe/island map for the same texture (default mode only).
 - **`<model>`** — the mesh the texture is on: FBX, GLB / glTF, OBJ or .blend, rigged or not (painter mode only).
-- **`<material>`** — the material(s) that sample the texture (painter mode; `surface_map.py --list` shows them).
+- **`<material>`** — the material(s) that sample the texture (painter and template modes; `surface_map.py --list`
+  shows them).
 - **`<variation-brief>`** — how to vary the texture: how many variants, colours, styles, text, what to keep.
 - If any input is missing, ask for it before starting. Never guess a file path or URL.
 
@@ -30,6 +33,7 @@ Examples:
 /bt-atlas --painter footballer.fbx Kit kit_albedo.png "8 team kits: two-tone shirt, sleeve bands, crest on the chest, player number on the back"
 /bt-atlas --painter dragon.glb Body dragon_albedo.png "4 clan colourings: back stripes, belly colour, a clan rune on each shoulder"
 /bt-atlas --painter car.glb Body body_albedo.png "8 liveries: two-tone split, twin stripes, a number on both doors"
+/bt-atlas --template robot.glb Armour armour_albedo.png      # mirrored, fragmented armour UVs -> paintable panels
 ```
 
 ---
@@ -44,10 +48,14 @@ State the mode and the reason in one line, then go.
   (left and right share texels, so text would mirror), or has many small islands a stripe must cross.
 - **Default (AI repaint)** when the change is painterly or organic, on a clean layout, with nothing to align or read:
   fabric, skin tones, faces, hair, fur, scales, camo, materials, rust and weathering.
+- **`--template` first** when the model's UVs fight the design: left and right share mirrored islands (a number or
+  name could never differ per side), one surface is cut into many small or tilted islands, or people will paint
+  liveries, kits or markings by hand. It is a one-time step per model; then paint on the template with either mode.
 
-Painter mode needs the model and Blender. The default mode needs the UV-layout image. They combine: an AI-generated
-emblem placed by the painter, or AI weathering over a painter design. The full decision guide, procedure, design
-format and recipes are in `<skilldir>/references/painter.md`. **Read it before any painter run.**
+Painter and template modes need the model and Blender. The default mode needs the UV-layout image. They combine: an
+AI-generated emblem placed by the painter, AI weathering over a painter design, or either one on a template. The full
+decision guide, procedure, design format and recipes are in `<skilldir>/references/painter.md`. **Read it before any
+painter run.**
 
 ## Painter mode (`--painter`) in brief
 
@@ -67,6 +75,29 @@ format and recipes are in `<skilldir>/references/painter.md`. **Read it before a
 8. Deliver the set (below).
 
 Blender runs headless as `<Blender> --background --factory-startup --python-exit-code 1 --python <script> -- <args>`.
+
+## Template mode (`--template`) in brief
+
+The rules, targets, outputs and proof are in `<skilldir>/references/paint-template.md`. **Read it before a template
+run.**
+
+1. Learn the frame with `render_views.py` (glTF faces -Y, +Z up: the defaults; FBX: pass `--front` / `--up`,
+   e.g. `--front -x`).
+2. `paint_template.py <model> <material> <out-folder> --rebake <base-texture> [--skins <existing skins> ...]`
+   (headless Blender). The invocation's `<base-texture>` is passed as `--rebake`, and `<out-folder>` is a
+   `PaintTemplate/` folder next to the model unless the user names one. Seam splits from the importer (glTF / GLB)
+   are welded first; rigged models are laid out in their rest pose, with bone display shapes removed. The script
+   selects the paint (visible, not facing down or inward, cut as whole regions along creases), lays each panel out
+   as one upright, unmirrored, straightened island at one texel density (projected along its facing first, relaxed
+   or unwrapped only when that would squash or fold it), lays a mirrored right panel out as the twin of its left
+   one, packs left / right pairs together and small panels in a bottom strip, splits off the trim
+   (`<object>_Trim`, material `<material>_Trim`, old UVs), and writes `template.blend` (`PaintUV` first),
+   `template.json`, the labelled wire, mask and island sheets, the `.ora` paint kit and the re-baked maps.
+3. Check `template.json`: the targets met or missed, `disputedTrim` (with `--skins`), the panel names.
+4. Prove it: render old against new (`render_views.py`, then `paint_template.py compare`: mean <= 2/255, every
+   16x16 block <= 10/255), and `surface_map.py ... --uv-map PaintUV` reports 0 `shared_sides` and 0 `reused`.
+5. Paint on the template: by hand on the kit, with the default mode (`template_islands.png` is the `<uv-layout>`),
+   or with `--painter`. Deliver two paired sets: paint slices on the template, trim slices as they were.
 
 ## Deliver the set (both modes)
 
@@ -187,6 +218,7 @@ user exactly which input failed and why, and ask for a corrected path/URL.
   - `scripts/surface_map.py`     — painter mode (Blender): map a texture sheet's texels to the 3D model.
   - `scripts/paint_skin.py`      — painter mode: paint skins from a design JSON.
   - `scripts/render_views.py`    — (Blender) render the model wearing skins from labelled views; useful in both modes.
+  - `scripts/paint_template.py`  — template mode (Blender, then python3): hand-paintable UVs, sheets, kit, re-bakes.
   - `scripts/key_art.py`         — key AI art on a chroma-key background into an RGBA decal.
   Resolve `<skilldir>` as the directory containing this SKILL.md file, so scripts
   are at `<skilldir>/scripts/`. Install deps once if needed:
