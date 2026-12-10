@@ -1,6 +1,6 @@
 /**
- * bt-optimize three.js profiler: measures a scene running in the ThreeTemplate page (`/play?scene=…`, a development
- * server) at pinned camera poses, and writes the JSON shape `compare-profiles.mjs` reads — so the Blender → three.js
+ * bt-optimize ThreeJS profiler: measures a scene running in the ThreeTemplate page (`/play?scene=…`, a development
+ * server) at pinned camera poses, and writes the JSON shape `compare-profiles.mjs` reads — so the Blender → ThreeJS
  * pass compares before and after exactly as the Unity → BabylonJS pass does.
  *
  * Per pin it records frame times from `requestAnimationFrame` (FPS, p50 / p95 / worst frame), and from the renderer
@@ -151,7 +151,7 @@ const CENSUS_SOURCE = String.raw`(() => {
   const backend = renderer.backend || {};
   const canvas = renderer.domElement;
   return {
-    engine: "three.js " + (window.__THREE__ || ""),
+    engine: "ThreeJS " + (window.__THREE__ || ""),
     backend: backend.isWebGPUBackend ? "WebGPU" : backend.isWebGLBackend ? "WebGL2" : "unknown",
     renderSize: canvas ? [canvas.width, canvas.height] : null,
     meshes: meshes.length,
@@ -256,7 +256,7 @@ function readOptions(flags) {
         windowSeconds: Number(flags.window || DEFAULTS.window),
         settleSeconds: Number(flags.settle || DEFAULTS.settle),
         shots: flags.shots ? path.resolve(flags.shots) : null,
-        out: path.resolve(flags.out || "profile-three.json"),
+        out: path.resolve(flags.out || "profile-ThreeJSon"),
         port: Number(flags.port || DEFAULTS.port),
         width: Number(flags.width || DEFAULTS.width),
         height: Number(flags.height || DEFAULTS.height),

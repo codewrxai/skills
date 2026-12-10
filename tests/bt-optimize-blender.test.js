@@ -1,6 +1,6 @@
 'use strict';
 
-// bt-optimize, Blender -> three.js pass: optimize_scene.py's survey, tune and export run on a scene generated in a
+// bt-optimize, Blender -> ThreeJS pass: optimize_scene.py's survey, tune and export run on a scene generated in a
 // scratch folder (40 copies of one barrel, each its own mesh datablock, ten of them with their location applied into
 // the vertices; two touching stone blocks of different sizes; a stone sphere apart from them; a textured ground). The tests run only when
 // bt-blender's launcher finds Blender and are skipped otherwise.

@@ -3,7 +3,7 @@ name: bt-convert
 description: "The Convert Skill converts source code to Babylon Toolkit TypeScript or JavaScript for the BabylonJS game platform. Use when asked to convert source code or files to BabylonJS/Babylon Toolkit code."
 allowed-tools: Read, Write, Edit, Glob, Grep
 ---
-Your goal is to convert source code to Babylon Toolkit based TypeScript or JavaScript. This skill is specific to the BabylonJS game platform: its target is always BabylonJS with the Babylon Toolkit runtime, and it does not write code for the other game platforms (three.js, Unreal Engine WASM, Unity WebGL). Always adhere to any rules or requirements set out in the project's agent instructions (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md) when responding.
+Your goal is to convert source code to Babylon Toolkit based TypeScript or JavaScript. This skill is specific to the BabylonJS game platform: its target is always BabylonJS with the Babylon Toolkit runtime, and it does not write code for the other game platforms (ThreeJS, Unreal Engine WASM, Unity WebGL). Always adhere to any rules or requirements set out in the project's agent instructions (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md) when responding.
 
 * Create new files for converted code in the target language: the one the brief names, else the one the project uses, else TypeScript (`.ts`). JavaScript (`.js`) output is equally supported — never push the developer to switch languages
 * Make sure to convert all source code, do **not** omit anything (methods, properties, comments, etc), convert everything according to instructions

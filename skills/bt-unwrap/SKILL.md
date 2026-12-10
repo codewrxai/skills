@@ -1,6 +1,6 @@
 ---
 name: bt-unwrap
-description: "The Unwrap Skill turns a rough AI-generated (or any) 3D model into a clean, game-ready asset in one headless Blender run, and rebuilds its texture so it is crisp instead of smeared. It repairs the geometry (duplicate vertices, floating debris, holes, flipped normals, broken shading), decimates to a face budget while re-baking the lost detail into a normal map, turns the model to the glTF forward direction (detected from reference silhouettes) at real-world scale with a sensible origin, and gives it a new UV layout of large, undistorted islands, with less texture spent on surfaces nobody can see. It bakes the source color, metallic-roughness and normal maps onto that layout with Cycles, then paints sharp reference images back on: straight views and three-quarter views alike, each with its camera solved from the silhouette (direction, perspective, scale, offset) and warped smoothly onto the mesh. Every face takes its color from the one view that sees it best — or keeps the model's own texture where the images disagree with the geometry, as they do on engines and cockpits — with seams steered away from logos and the lighting of every view evened out, so there are no ghosts, smears or collages. It ships web-ready output for BabylonJS or three.js: one single-sided PBR material, 2048 WebP textures supersampled from 4096 (4096 on request), MikkTSpace tangents, optional Draco and LODs, plus before/after renders, coverage and clutter maps that show why each surface got its paint, the UV island map bt-atlas uses for new skins, and a JSON report an agent can check. Reads GLB, glTF, FBX, OBJ, USD/USDZ, PLY, STL, Alembic and .blend; writes GLB, glTF, FBX, OBJ, USD/USDZ and .blend. Use when a model from Tripo / Meshy / Hunyuan / Higgsfield image-to-3D (or a scan) has a melted or blurry texture, a fragmented UV atlas, too many faces, or the wrong orientation or scale (e.g. `/bt-unwrap models/kart.glb --refs kart_refs --faces 100000 --length 1.8`, `/bt-unwrap creature.fbx --unwrap smart --texture-size 4096`)."
+description: "The Unwrap Skill turns a rough AI-generated (or any) 3D model into a clean, game-ready asset in one headless Blender run, and rebuilds its texture so it is crisp instead of smeared. It repairs the geometry (duplicate vertices, floating debris, holes, flipped normals, broken shading), decimates to a face budget while re-baking the lost detail into a normal map, turns the model to the glTF forward direction (detected from reference silhouettes) at real-world scale with a sensible origin, and gives it a new UV layout of large, undistorted islands, with less texture spent on surfaces nobody can see. It bakes the source color, metallic-roughness and normal maps onto that layout with Cycles, then paints sharp reference images back on: straight views and three-quarter views alike, each with its camera solved from the silhouette (direction, perspective, scale, offset) and warped smoothly onto the mesh. Every face takes its color from the one view that sees it best — or keeps the model's own texture where the images disagree with the geometry, as they do on engines and cockpits — with seams steered away from logos and the lighting of every view evened out, so there are no ghosts, smears or collages. It ships web-ready output for BabylonJS or ThreeJS: one single-sided PBR material, 2048 WebP textures supersampled from 4096 (4096 on request), MikkTSpace tangents, optional Draco and LODs, plus before/after renders, coverage and clutter maps that show why each surface got its paint, the UV island map bt-atlas uses for new skins, and a JSON report an agent can check. Reads GLB, glTF, FBX, OBJ, USD/USDZ, PLY, STL, Alembic and .blend; writes GLB, glTF, FBX, OBJ, USD/USDZ and .blend. Use when a model from Tripo / Meshy / Hunyuan / Higgsfield image-to-3D (or a scan) has a melted or blurry texture, a fragmented UV atlas, too many faces, or the wrong orientation or scale (e.g. `/bt-unwrap models/kart.glb --refs kart_refs --faces 100000 --length 1.8`, `/bt-unwrap creature.fbx --unwrap smart --texture-size 4096`)."
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -34,8 +34,8 @@ Use the user's message after the skill name as the `arguments`.
   modified, and an `--output` that would overwrite it is refused.
 - **`--format <fmt>`**: `glb` (default), `gltf`, `fbx`, `obj`, `usd`, `usdz` or `blend`, used when `--output` is not given.
 - **`--lods <ratios>`**: extra decimated copies that share the textures, e.g. `0.5,0.25` → `<name>_lod1.glb`, `<name>_lod2.glb`.
-- **`--draco`**: Draco-compress the glTF / GLB geometry (several times smaller; BabylonJS and three.js need a Draco decoder at
-  load time — in three.js a `DRACOLoader` on the `GLTFLoader`).
+- **`--draco`**: Draco-compress the glTF / GLB geometry (several times smaller; BabylonJS and ThreeJS need a Draco decoder at
+  load time — in ThreeJS a `DRACOLoader` on the `GLTFLoader`).
 - **`--analyze`**: detect the orientation and solve the reference cameras only. Writes the overlays and the
   report, no model. Seconds instead of minutes.
 - **`--no-preview`** / **`--preview-size <px>`** (1024): skip, or size, the renders, check images and UV images.
@@ -53,7 +53,7 @@ Use the user's message after the skill name as the `arguments`.
 - **`--keep-objects`**: keep separate objects and pivots (wheels, doors) instead of joining into one mesh. They still
   share one texture. Forced on for rigged models.
 
-**Orientation and size.** The result always faces glTF +Z (Blender -Y), the glTF forward direction that BabylonJS and three.js use.
+**Orientation and size.** The result always faces glTF +Z (Blender -Y), the glTF forward direction that BabylonJS and ThreeJS use.
 - **`--forward auto|keep|+x|-x|+y|-y`** (auto): the Blender axis the model's front faces after import. `auto` detects
   it from the straight reference views (a side view, plus a front or rear view, settle it). Without them, the
   imported heading is kept.
@@ -89,7 +89,7 @@ Use the user's message after the skill name as the `arguments`.
   `--work-size <px>`) and filtered down, so edges and text are as crisp as the size allows. 2048 suits game
   assets; use 4096 for hero assets seen in close-up.
 - **`--image-format webp|png|jpeg`** (webp) and **`--image-quality <0..100>`** (90): how glTF / GLB stores its textures.
-  WebP (`EXT_texture_webp`, which BabylonJS and three.js read) keeps a 100K-triangle model with its 2048 maps around 5–7 MB.
+  WebP (`EXT_texture_webp`, which BabylonJS and ThreeJS read) keeps a 100K-triangle model with its 2048 maps around 5–7 MB.
   The files in `textures/` are always lossless PNG masters.
 - **`--double-sided`**: render both sides of faces. Off by default, because a closed model never shows its back
   faces and culling them halves the shading work. Use it only for open, single-sheet surfaces.
@@ -280,7 +280,7 @@ Report the output paths, the before/after numbers, the file size, and show the c
 - For a Babylon Toolkit project, import the GLB into the Unity asset project, or load it straight into BabylonJS
   (it needs no extra loader beyond glTF; `EXT_texture_webp` is built in, and `--draco` models need the Draco
   decoder BabylonJS loads by default).
-- For a three.js project, load the GLB with `GLTFLoader` (`EXT_texture_webp` is built in; `--draco` models need a
+- For a ThreeJS project, load the GLB with `GLTFLoader` (`EXT_texture_webp` is built in; `--draco` models need a
   `DRACOLoader`).
 - For new skins of the same model, hand `textures/<name>_basecolor.png` and `textures/<name>_uv_islands.png`
   to **bt-atlas** (its default AI repaint), or the GLB and its material to **bt-atlas `--painter`** for team

@@ -10,7 +10,7 @@ does the same work in one go; a spec or plan adds the dashboard, checkpoints and
 Not this playbook: a slow web app, script or UI (that is bt-profile), or authoring a new level.
 
 **Pick the game platform first** (`SKILL.md` → *Game platform — pick the route first*). The decisions and tasks below
-O1–O11 are the **Unity → BabylonJS** pass. A Blender scene for a three.js game follows **Blender → three.js (B1–B7)**
+O1–O11 are the **Unity → BabylonJS** pass. A Blender scene for a ThreeJS game follows **Blender → ThreeJS (B1–B7)**
 at the end of this playbook, a Unity project shipped as its own Web player follows **Unity → Web (U1–U8)** after
 it, and an Unreal Engine web game follows **Unreal → WASM (R1–R8)** at the very end.
 
@@ -110,11 +110,11 @@ uncertainty to name: whether the crowd's Animators keep their own state in the V
 
 ---
 
-## Blender → three.js (B1–B7)
+## Blender → ThreeJS (B1–B7)
 
 The pass is [`platforms/blender-three.md`](platforms/blender-three.md): `scripts/blender/optimize_scene.py`
 (`survey`, `tune`, `export`) and `scripts/qa/profile-three.mjs`, compared with `compare-profiles.mjs`. Use it for
-"optimize `content/level.blend`", "the three.js scene draws too much", "instance the props in this .blend".
+"optimize `content/level.blend`", "the ThreeJS scene draws too much", "instance the props in this .blend".
 
 ### What it delivers
 

@@ -13,7 +13,7 @@ the same kind of output; they differ only in how the slices are painted. Deliver
 that either mode (or a person) then paints on.
 
 The runtime switch (`TOOLKIT.TextureAtlasSkin`) is specific to the BabylonJS game platform. The textures themselves are
-plain images on the model's own UVs, so a three.js, Unreal Engine WASM or Unity WebGL game can swap them with its own
+plain images on the model's own UVs, so a ThreeJS, Unreal Engine WASM or Unity WebGL game can swap them with its own
 material code.
 
 # Invocation
@@ -324,7 +324,7 @@ for just those indices.
   rather than widening the mask.
 - Keep raw AI outputs separate from finals so you can re-composite without
   re-generating (e.g. after tuning the mask).
-- For engine import (Unity, Unreal, BabylonJS, three.js), the finals go in the project's
+- For engine import (Unity, Unreal, BabylonJS, ThreeJS), the finals go in the project's
   texture folder; the engine generates its own meta/import settings.
 
 ## How to use this skill

@@ -123,7 +123,7 @@ test("the skill's game-platform router names all four routes", () => {
   const router = skill.slice(skill.indexOf('# Game platform — pick the route first'), skill.indexOf('# Invocation'));
   const routes = [
     ['Unity → BabylonJS', 'planning.md'],
-    ['Blender → three.js', 'platforms/blender-three.md'],
+    ['Blender → ThreeJS', 'platforms/blender-three.md'],
     ['Unreal → WASM', 'platforms/unreal-wasm.md'],
     ['Unity → Web', 'platforms/unity-web.md'],
   ];

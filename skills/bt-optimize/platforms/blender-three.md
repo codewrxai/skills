@@ -1,10 +1,10 @@
-# bt-optimize — the Blender → three.js pass
+# bt-optimize — the Blender → ThreeJS pass
 
-The route for a three.js game whose scenes are built in Blender and exported as GLB (ThreeTemplate: `content/*.blend`
+The route for a ThreeJS game whose scenes are built in Blender and exported as GLB (ThreeTemplate: `content/*.blend`
 → `content/export/*.glb`, served at `/scenes/` in development and loaded at `/play?scene=/scenes/<file>.glb`). It
 measures the running page, surveys the `.blend`, tunes a **working copy** (never the source), exports it with
 bt-blender's web settings, measures again at the same pinned camera poses and reports. `SKILL.md`'s router sends a
-`.blend` argument or a three.js project here; `planning.md` B1–B7 is the playbook for a spec or plan of the same work.
+`.blend` argument or a ThreeJS project here; `planning.md` B1–B7 is the playbook for a spec or plan of the same work.
 
 ---
 
@@ -47,11 +47,11 @@ bt-blender's web settings, measures again at the same pinned camera poses and re
    that points the game at it.
 7. **Re-runnable.** `tune` always starts again from the source; rerunning `tune` + `export` rebuilds the result.
 
-# How a three.js frame spends its time — what to look for
+# How a ThreeJS frame spends its time — what to look for
 
 Measured on ThreeTemplate's sample courtyard (65 objects, 48 of them crates, each its own mesh datablock):
 
-- **One draw per mesh per material, again per shadow-casting light.** three.js has no automatic batching: 65 meshes
+- **One draw per mesh per material, again per shadow-casting light.** ThreeJS has no automatic batching: 65 meshes
   drew 66 main-pass draws (the renderer's own output pass is one more, `Output Color Transform`) and the sun's shadow
   map drew all 65 again — 131 draws a frame for a scene of eight distinct shapes.
 - **Instancing is the big lever.** `EXT_mesh_gpu_instancing` loads as one `InstancedMesh`: 48 crates are one draw in
@@ -79,7 +79,7 @@ Enforced by `scripts/blender/optimize_scene.py` (`tune`).
 | Step | Rule | Why |
 |---|---|---|
 | Protect named objects | An object named in the game's code (`--code <src folder>`, whole-word search of `.ts/.tsx/.js/.jsx/.json/…`) or by `--exclude` is never instanced or joined | Instancing and joining both remove the object as a node; a game that calls `getObjectByName("Crate07")` would lose it |
-| Instance repeats | Mesh objects with the same topology, coordinates within tolerance and the same materials, `--instance-from` copies or more, become linked duplicates of the first copy's mesh, parented (world transform kept) under one empty `<Shape>_instances` | The glTF exporter turns the children of one node that share a mesh into `EXT_mesh_gpu_instancing`; three.js draws them as one `InstancedMesh` |
+| Instance repeats | Mesh objects with the same topology, coordinates within tolerance and the same materials, `--instance-from` copies or more, become linked duplicates of the first copy's mesh, parented (world transform kept) under one empty `<Shape>_instances` | The glTF exporter turns the children of one node that share a mesh into `EXT_mesh_gpu_instancing`; ThreeJS draws them as one `InstancedMesh` |
 | Never instance | A copy with children, animation data or drivers, or one kept by the rule above | glTF instancing needs leaf nodes that do not move on their own |
 | Modifiers compare in place | A mesh with modifiers or shape keys matches only a copy whose base and evaluated meshes both match where they are | A modifier may depend on where the vertices are; copies with different modifier settings must never share a mesh |
 | Join neighbours | Unique static meshes with the same materials and parent whose bounding boxes touch (within `--gap`) and stay within `--spread` of the largest piece are joined into `<Material>_joined` | One draw instead of several, with culling kept local |
@@ -87,7 +87,7 @@ Enforced by `scripts/blender/optimize_scene.py` (`tune`).
 | Cap textures | Images over `--max-texture` on their longest side are scaled down in the copy and packed into it | GPU memory and download size; packing keeps the scaled pixels (an external file would be read again at full size) |
 | Purge | Unused meshes, materials, images, textures and node groups are removed | The meshes the linked duplicates replaced still ship otherwise |
 
-Reported, never changed: lights and shadows (game code), materials and shaders, LOD (a three.js `LOD` is game code;
+Reported, never changed: lights and shadows (game code), materials and shaders, LOD (a ThreeJS `LOD` is game code;
 propose it when a dense mesh fills little of the screen), Draco versus meshopt (meshopt is the default because the
 template's loader decodes it and it is faster to decode).
 
@@ -95,11 +95,11 @@ template's loader decodes it and it is faster to decode).
 
 # Pipeline
 
-Set these once (ThreeTemplate; adjust the folders for another three.js project):
+Set these once (ThreeTemplate; adjust the folders for another ThreeJS project):
 
 ```bash
 SKILL_DIR=<absolute path of the bt-optimize skill>
-PROJECT=<absolute path of the three.js project>          # holds content/ and src/
+PROJECT=<absolute path of the ThreeJS project>          # holds content/ and src/
 SOURCE="$PROJECT/content/<scene>.blend"
 NAME=$(basename "$SOURCE" .blend)
 COPY="$PROJECT/content/${NAME}_optimized.blend"
@@ -116,7 +116,7 @@ optimize() { "$BLENDER" --background --factory-startup --python-exit-code 1 \
 - Blender found (`--which-blender`), bt-blender installed beside bt-optimize (`optimize_scene.py` imports its
   `export_asset` settings and tool contract; `BT_BLENDER_SCRIPTS` points elsewhere).
 - The Agent Reference's `references/scripts/bt-cdp.mjs` installed (`profile-three.mjs` drives Chrome with it;
-  `--cdp <path>` or `BT_CDP` when it lives elsewhere). No `npm install` is needed for the three.js tools.
+  `--cdp <path>` or `BT_CDP` when it lives elsewhere). No `npm install` is needed for the ThreeJS tools.
 - The source's export is current: `$GLB_BEFORE` newer than `$SOURCE`, otherwise export the source first (with the
   project's own export step, so "before" is what the game ships today).
 - Start the project's dev server: `cd "$PROJECT" && npx vite --port $PORT --strictPort` (run it in the background).

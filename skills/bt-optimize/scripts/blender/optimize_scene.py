@@ -1,6 +1,6 @@
 """
-optimize_scene -- the Blender side of bt-optimize's Blender -> three.js pass: survey a .blend for what costs
-draw calls in three.js, tune a working copy of it, and export the copy as a web GLB.
+optimize_scene -- the Blender side of bt-optimize's Blender -> ThreeJS pass: survey a .blend for what costs
+draw calls in ThreeJS, tune a working copy of it, and export the copy as a web GLB.
 
     blender --background --factory-startup --python-exit-code 1 --python optimize_scene.py -- <command> \
         --scene scene.blend [--out ...] [--report report.json] [options]
@@ -8,12 +8,12 @@ draw calls in three.js, tune a working copy of it, and export the copy as a web 
 Commands:
   survey  Reads the scene and writes a JSON report: per object its triangles, materials, texture sizes,
           modifiers and geometry hash; the groups of objects whose mesh data is identical (one draw each in
-          three.js today, one instanced draw once they share a mesh); the static meshes that could be joined;
+          ThreeJS today, one instanced draw once they share a mesh); the static meshes that could be joined;
           the textures over the cap; totals with the draw calls before and after the tune. Changes nothing.
   tune    Opens the source, applies the changes and saves them ONLY to the working copy
           (default <scene>_optimized.blend beside it; the source file is never written):
             1. identical meshes become linked duplicates of one mesh datablock, under one parent empty, so the
-               glTF exporter writes them as EXT_mesh_gpu_instancing (three.js InstancedMesh, one draw);
+               glTF exporter writes them as EXT_mesh_gpu_instancing (ThreeJS InstancedMesh, one draw);
             2. static meshes that share their materials and sit in the same area cell are joined when that
                removes draws;
             3. textures larger than the cap are resized (and packed) in the copy;
@@ -349,7 +349,7 @@ def shape_name(objects) -> str:
 
 
 def draws_for(obj) -> int:
-    """The draw calls one copy of the object costs in three.js: one per material slot its mesh uses (min 1)."""
+    """The draw calls one copy of the object costs in ThreeJS: one per material slot its mesh uses (min 1)."""
     return max(1, len(obj.material_slots))
 
 
