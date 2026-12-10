@@ -1,0 +1,175 @@
+{
+  "tool": "BtWebOptimize.Tune",
+  "unityVersion": "6000.6.6f1",
+  "tunedAt": "2026-12-10T03:29:51.3519230Z",
+  "dryRun": false,
+  "source": "Assets/Scenes/Scene01.unity",
+  "output": "Assets/Scenes/Scene01_Optimized.unity",
+  "profile": "Assets/Settings/Optimized Build Profiles/Web_Optimized.asset",
+  "baseProfile": "Assets/Settings/Build Profiles/WebGL.asset",
+  "changedAssets": [
+    "Assets/Scenes/Scene01_Optimized.unity",
+    "Assets/Scenes/Scene01_Optimized",
+    "Assets/Settings/Optimized Build Profiles/Web_Optimized.asset"
+  ],
+  "changes": [
+    {
+      "kind": "scene",
+      "target": "Library/unity default resources:Cube",
+      "objects": 225,
+      "change": "Batching Static",
+      "reason": "225 copies of one mesh and material set that never move: static batching merges them into one batch per material, where the SRP Batcher still issues one draw per copy"
+    },
+    {
+      "kind": "scene",
+      "target": "renderers that never move",
+      "objects": 226,
+      "change": "Batching + Occludee Static (40 large ones Occluder Static too)",
+      "reason": "no Animator, Animation, Rigidbody, PlayableDirector or script on the object or its parents moves them; static objects batch and take part in occlusion culling (Contribute GI is not set, so lighting stays as it is)"
+    },
+    {
+      "kind": "occlusion",
+      "target": "Assets/Scenes/Scene01_Optimized.unity",
+      "objects": 40,
+      "change": "occlusion baked with no occlusion data: no occluder reaches the bake's smallest occluder (5 m), so nothing is culled by occlusion",
+      "reason": "objects hidden behind large static occluders are skipped on the CPU before they cost a draw"
+    },
+    {
+      "kind": "profile",
+      "target": "Assets/Settings/Optimized Build Profiles/Web_Optimized.asset",
+      "objects": 3,
+      "change": "own scene list: Assets/Scenes/Scene01_Optimized.unity, Assets/Scenes/Scene02.unity, Assets/Scenes/Scene03.unity",
+      "reason": "the build starts in the working copy, which replaces the source in the list; the global scene list is untouched"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "Graphics APIs: WebGPU, WebGL 2 (Auto Graphics API off)",
+      "reason": "Unity never enables WebGPU automatically; the first API in the list is tried first and the next is the fallback, so browsers without WebGPU still run on WebGL 2"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "Compression Format: Gzip (no decompression fallback)",
+      "reason": "decoded natively by every browser over HTTP and HTTPS; the server sends Content-Encoding: gzip"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "Managed Stripping Level: High, Strip Engine Code on",
+      "reason": "a much smaller executable; code only reached by reflection needs a link.xml"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "IL2CPP Code Generation: OptimizeSize",
+      "reason": "less generated code: a smaller build and faster builds, for a small runtime cost"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "Data Caching: True",
+      "reason": "the browser keeps the build's data in IndexedDB, so a return visit downloads only what changed"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "Static Batching: on",
+      "reason": "Batching Static objects are only merged into batches when the platform's static batching is on"
+    },
+    {
+      "kind": "profile",
+      "target": "Web platform settings",
+      "objects": 1,
+      "change": "Code Optimization: DiskSize",
+      "reason": "optimizes the WebAssembly for download size (the LTO variants shrink it further at a much longer build)"
+    }
+  ],
+  "leftAlone": [
+    {
+      "kind": "scene",
+      "target": "shadow casters",
+      "objects": 0,
+      "change": "kept",
+      "reason": "no shadow caster is smaller than 0.5 m"
+    },
+    {
+      "kind": "scene",
+      "target": "LOD groups",
+      "objects": 0,
+      "change": "none added",
+      "reason": "no mesh without a LOD group has 2000 triangles or more"
+    },
+    {
+      "kind": "profile",
+      "target": "Web_Optimized player settings",
+      "objects": 1,
+      "change": "Enable Exceptions kept: ExplicitlyThrownExceptionsOnly",
+      "reason": "code that catches exceptions (JSON parsing in the message bus) needs them; with WebAssembly 2023 on they cost little"
+    }
+  ],
+  "protectedFiles": [
+    {
+      "path": "Assets/Scenes/Scene01.unity",
+      "role": "source scene",
+      "before": "79b96e22913574263a4d832705789411487830f3fef38a767282228b40b69f1d",
+      "after": "79b96e22913574263a4d832705789411487830f3fef38a767282228b40b69f1d",
+      "unchanged": true
+    },
+    {
+      "path": "Assets/Settings/Build Profiles/WebGL.asset",
+      "role": "default profile",
+      "before": "5d3372ad15fc7cea6b149dc4bb07ac219cae43e6d1dcbd183b8c5a4e41a231b5",
+      "after": "5d3372ad15fc7cea6b149dc4bb07ac219cae43e6d1dcbd183b8c5a4e41a231b5",
+      "unchanged": true
+    },
+    {
+      "path": "ProjectSettings/ProjectSettings.asset",
+      "role": "player settings",
+      "before": "82a2b2c799c767aa1a495c21698e57e9664c9db92011903171ebde89bec5e2a4",
+      "after": "82a2b2c799c767aa1a495c21698e57e9664c9db92011903171ebde89bec5e2a4",
+      "unchanged": true
+    },
+    {
+      "path": "ProjectSettings/EditorBuildSettings.asset",
+      "role": "global scene list",
+      "before": "8eaa72af3442af201bbe88012dab46d6661e897bd1e3fc13e7b2ed9589e9ff51",
+      "after": "8eaa72af3442af201bbe88012dab46d6661e897bd1e3fc13e7b2ed9589e9ff51",
+      "unchanged": true
+    }
+  ],
+  "sourceUnchanged": true,
+  "profileSettings": {
+    "profile": "Assets/Settings/Optimized Build Profiles/Web_Optimized.asset",
+    "hasPlayerSettingsOverride": true,
+    "autoGraphicsApi": false,
+    "graphicsApis": [
+      "WebGPU",
+      "OpenGLES3"
+    ],
+    "compression": "Gzip",
+    "decompressionFallback": false,
+    "strippingLevel": "High",
+    "stripEngineCode": true,
+    "codeGeneration": "OptimizeSize",
+    "codeOptimization": "DiskSize",
+    "exceptionSupport": "ExplicitlyThrownExceptionsOnly",
+    "dataCaching": true,
+    "wasm2023": true,
+    "staticBatching": true,
+    "textureCompression": "DXTC",
+    "debugSymbols": "Off",
+    "template": "PROJECT:CodewrxBridge",
+    "scenes": [
+      "Assets/Scenes/Scene01_Optimized.unity",
+      "Assets/Scenes/Scene02.unity",
+      "Assets/Scenes/Scene03.unity"
+    ]
+  }
+}

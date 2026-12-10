@@ -11,7 +11,7 @@ const { hogs, systemRoots, breakdowns, suggestions } = require('../lib/diskinfo/
 const { buildReport, formatReport, human } = require('../lib/diskinfo/report');
 const { parseDiskInfoArgs, resolveFolder } = require('../lib/diskinfo/cli');
 
-const CLI = path.join(__dirname, '..', 'bin', 'bt-agent.js');
+const CLI = path.join(__dirname, '..', 'bin', 'codewrx.js');
 
 function scratch(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-diskinfo-test-'));
@@ -214,10 +214,10 @@ test('argument parsing', () => {
   assert.throws(() => parseDiskInfoArgs(['--out']), /needs a file/);
 });
 
-test('bt-agent diskinfo --help is wired into the CLI', () => {
+test('codewrx diskinfo --help is wired into the CLI', () => {
   const r = spawnSync(process.execPath, [CLI, 'diskinfo', '--help'], { encoding: 'utf8' });
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /bt-agent diskinfo/);
+  assert.match(r.stdout, /codewrx diskinfo/);
   assert.match(r.stdout, /--folder <dir>/);
   const bad = spawnSync(process.execPath, [CLI, 'diskinfo', '--folder', path.join(os.tmpdir(), 'bt-no-such-folder-xyz')], { encoding: 'utf8' });
   assert.equal(bad.status, 2);

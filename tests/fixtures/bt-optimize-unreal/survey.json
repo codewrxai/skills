@@ -1,0 +1,222 @@
+{
+  "tool": "bt-optimize-unreal",
+  "command": "survey",
+  "engineVersion": "5.9.0-60738873+++UE5+Release-5.9",
+  "project": {
+    "name": "TestProject",
+    "directory": "/Users/mackey/Documents/Repos/Babylon/Repositories/UnrealToolkit/TestProject"
+  },
+  "level": "/Game/Maps/Lvl_Test01",
+  "surveyedAt": "2026-12-10T04:00:29.043279+00:00",
+  "options": {
+    "instanceFrom": 4,
+    "smallPropCm": 50.0,
+    "lodFromTriangles": 2000
+  },
+  "worldPartition": {
+    "worldPartition": false,
+    "actorDescs": 0
+  },
+  "totals": {
+    "actors": 232,
+    "meshComponents": 226,
+    "instancedComponents": 0,
+    "instances": 226,
+    "triangles": 10802,
+    "drawsEstimate": 226,
+    "uniqueMeshes": 2,
+    "repeatedGroups": 1,
+    "repeatedActors": 225,
+    "movable": 0,
+    "static": 226,
+    "stationary": 0,
+    "lights": 2,
+    "shadowCastingLights": 2,
+    "shadowCasters": 226,
+    "smallShadowCasters": 0,
+    "textures": 0,
+    "naniteMeshes": 0
+  },
+  "actorsByClass": {
+    "StaticMeshActor": 226,
+    "DirectionalLight": 1,
+    "SkyLight": 1,
+    "ExponentialHeightFog": 1,
+    "CameraActor": 1,
+    "PlayerStart": 1,
+    "WebMessageEchoActor": 1
+  },
+  "meshes": [
+    {
+      "path": "/Engine/BasicShapes/Cube",
+      "triangles": 48,
+      "lods": 1,
+      "nanite": false,
+      "engineContent": true,
+      "placed": 225,
+      "instances": 225
+    },
+    {
+      "path": "/Engine/BasicShapes/Plane",
+      "triangles": 2,
+      "lods": 1,
+      "nanite": false,
+      "engineContent": true,
+      "placed": 1,
+      "instances": 1
+    }
+  ],
+  "repeatedGroups": [
+    {
+      "mesh": "/Engine/BasicShapes/Cube",
+      "materials": [
+        "/Game/Levels/Level01/MI_Level01_Prop"
+      ],
+      "castShadow": true,
+      "count": 225,
+      "movable": 0,
+      "movers": 0,
+      "excluded": 0,
+      "largestSideCm": 140.0,
+      "sampleActors": [
+        "RepeatedCube_000",
+        "RepeatedCube_001",
+        "RepeatedCube_002",
+        "RepeatedCube_003",
+        "RepeatedCube_004"
+      ]
+    }
+  ],
+  "movers": [],
+  "lights": [
+    {
+      "actor": "Sun",
+      "class": "DirectionalLightComponent",
+      "mobility": "Stationary",
+      "castShadows": true,
+      "intensity": 8.0
+    },
+    {
+      "actor": "SkyLight",
+      "class": "SkyLightComponent",
+      "mobility": "Stationary",
+      "castShadows": true,
+      "intensity": 1.0
+    }
+  ],
+  "textures": {
+    "count": 0,
+    "largest": [],
+    "atLeast2048": 0
+  },
+  "webUnsupported": {
+    "settings": [
+      {
+        "setting": "r.ReflectionMethod",
+        "value": "1",
+        "file": "Config/DefaultEngine.ini",
+        "web": "1 = Lumen reflections: not run by the web's mobile tiers"
+      },
+      {
+        "setting": "r.DynamicGlobalIlluminationMethod",
+        "value": "1",
+        "file": "Config/DefaultEngine.ini",
+        "web": "1 = Lumen GI: the web's mobile tiers (forward, deferred) do not run Lumen"
+      },
+      {
+        "setting": "r.GenerateMeshDistanceFields",
+        "value": "True",
+        "file": "Config/DefaultEngine.ini",
+        "web": "Distance fields feed Lumen and distance-field shadows, which the mobile tiers do not use: they add cook size"
+      }
+    ],
+    "naniteMeshes": []
+  },
+  "projectSettings": [
+    {
+      "file": "Config/DefaultEngine.ini",
+      "section": "[/Script/Engine.RendererSettings]",
+      "key": "r.ReflectionMethod",
+      "value": "1",
+      "reason": "The renderer recipe of the proven UE 5.9 Wasm export (MyProject): Lumen GI and reflections, no baked lighting",
+      "webOnly": false
+    },
+    {
+      "file": "Config/DefaultEngine.ini",
+      "section": "[/Script/Engine.RendererSettings]",
+      "key": "r.DynamicGlobalIlluminationMethod",
+      "value": "1",
+      "reason": null,
+      "webOnly": false
+    },
+    {
+      "file": "Config/DefaultEngine.ini",
+      "section": "[/Script/Engine.RendererSettings]",
+      "key": "r.GenerateMeshDistanceFields",
+      "value": "True",
+      "reason": null,
+      "webOnly": false
+    },
+    {
+      "file": "Config/DefaultEngine.ini",
+      "section": "[/Script/Engine.RendererSettings]",
+      "key": "r.AllowStaticLighting",
+      "value": "False",
+      "reason": null,
+      "webOnly": false
+    },
+    {
+      "file": "Config/DefaultEngine.ini",
+      "section": "[/Script/Engine.RendererSettings]",
+      "key": "r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange",
+      "value": "True",
+      "reason": null,
+      "webOnly": false
+    },
+    {
+      "file": "Config/DefaultEngine.ini",
+      "section": "[/Script/HardwareTargeting.HardwareTargetingSettings]",
+      "key": "TargetedHardwareClass",
+      "value": "Desktop",
+      "reason": null,
+      "webOnly": false
+    }
+  ],
+  "webSettings": [
+    {
+      "file": "Platforms/Wasm/Config/WasmEngine.ini",
+      "section": "[/Script/Engine.RendererSettings]",
+      "key": "r.AllowOcclusionQueries",
+      "value": "False",
+      "reason": "Web build only, from the proven MyProject export: hardware occlusion culling off (with it on, results read 8 frames late made geometry blink while turning, UE 5.9, Chrome, deferred tier)",
+      "webOnly": true
+    }
+  ],
+  "proposals": [
+    {
+      "setting": "Renderer tier",
+      "proposal": "Measure forward and deferred separately (?tier=forward|deferred); keep bTargetMobileDeferredTier only if desktop players benefit",
+      "why": "Deferred costs more GPU time per frame (multi-pass on WebGPU); phones always run forward (Performance.md)"
+    },
+    {
+      "setting": "Pipeline prewarm lists",
+      "proposal": "Record -WebGPUPipelineRecord runs and merge them with pipeline_list.py into Build/Wasm/PipelinePrewarm",
+      "why": "Browsers compile every shader at run time; without a list, draws are skipped after READY and compute pipelines stall (Performance.md)"
+    },
+    {
+      "setting": "Texture sets",
+      "proposal": "Cook an ASTC set (-cookflavor=ASTC) only if phones are a target",
+      "why": "Phones need ASTC; desktop stays on BC (SupportMatrix.md, web-texture-sets skill)"
+    },
+    {
+      "setting": "Device profiles / quality preset",
+      "proposal": "Pin -WebQualityPreset per tier in every measurement and pick the shipped default from measured arms",
+      "why": "Harness runs default to Epic; players get a preset from the page's GPU check (web-perf-hillclimb)"
+    },
+    {
+      "setting": "r.GenerateMeshDistanceFields=False in Platforms/Wasm/Config/WasmEngine.ini",
+      "proposal": "Turn distance fields off for the web build only",
+      "why": "Distance fields feed Lumen and distance-field shadows, which the mobile tiers do not use: they add cook size"
+    }
+  ]
+}

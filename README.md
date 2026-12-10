@@ -1,20 +1,20 @@
-# Babylon Toolkit Desktop Agent (1.2.28)
+CODEWRX: Bolt Desktop Agent (1.0.1)
 
-The desktop agent owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity Editor, the interactive glTF export, the web build, the dev server, and visual QA by screenshotting both Unity and the running browser. 
+The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 
-Universal [Agent Skills](https://agentskills.io) for the `Babylon Toolkit` web game development framework.
+It is multi-platform: it builds web games on four game platforms — BabylonJS (the default, with the Babylon Toolkit runtime and its Unity exporter), three.js, Unreal Engine WASM and Unity WebGL (WASM). Universal [Agent Skills](https://agentskills.io): the `bt-` prefix stands for bolt.diy, the custom harness codewrx.ai is built on, and where a skill or one of its modes is specific to one game platform, its description says so.
 Each `SKILL.md` follows the open standard, so the **same file works unchanged** in Claude Code, Codex CLI, and GitHub Copilot.
 
 ## Install
 
 ```bash
-npm install -g @babylonjs-toolkit/agent
+npm install -g @codewrx/bolt-desktop-agent
 ```
 
 or, without installing anything globally:
 
 ```bash
-npx @babylonjs-toolkit/agent install
+npx @codewrx/bolt-desktop-agent install
 ```
 
 That installs **every skill** into every skills directory and the **Agent Persona** into every
@@ -27,14 +27,14 @@ Restart your agent session to pick up the skills, instructions and configuration
 
 | Command | What it does |
 |---------|--------------|
-| `bt-agent install` | Install skills + persona into every target (the default) |
-| `bt-agent update` | Fetch the newest release from npm, reinstall it, and prune dropped skills |
-| `bt-agent uninstall` | Remove what it installed — and nothing else |
-| `bt-agent doctor` | Verify the install; prints `INSTALL OK` or lists what is missing |
-| `bt-agent targets` | Show every target and the paths it writes to |
-| `bt-agent bridge` | Connect this computer to the App Builder so it can drive Unity and Blender |
-| `bt-agent diskinfo` | Show where your disk space is going — read-only, macOS, Windows and Linux |
-| `bt-agent kill` | Free a port or range of ports, stop processes by id, or list listening ports — macOS, Windows and Linux |
+| `codewrx install` | Install skills + persona into every target (the default) |
+| `codewrx update` | Fetch the newest release from npm, reinstall it, and prune dropped skills |
+| `codewrx uninstall` | Remove what it installed — and nothing else |
+| `codewrx doctor` | Verify the install; prints `INSTALL OK` or lists what is missing |
+| `codewrx targets` | Show every target and the paths it writes to |
+| `codewrx bridge` | Connect this computer to the App Builder so it can drive Unity and Blender |
+| `codewrx diskinfo` | Show where your disk space is going — read-only, macOS, Windows and Linux |
+| `codewrx kill` | Free a port or range of ports, stop processes by id, or list listening ports — macOS, Windows and Linux |
 
 | Option | Effect |
 |--------|--------|
@@ -51,8 +51,8 @@ Restart your agent session to pick up the skills, instructions and configuration
 
 ### The local Agent Reference
 
-Agents read the [Agent Reference](https://github.com/babylontoolkit/agent) before any Babylon work.
-`bt-agent install` and `bt-agent update` download it — `reference.md`, every sub-document, the training
+Agents read the [Agent Reference](https://github.com/babylontoolkit/agent), and the project's game-platform document it routes to, before any work.
+`codewrx install` and `codewrx update` download it — `reference.md`, every sub-document, the training
 examples and the 2.7 MB API declarations — into `~/.claude/toolkit/reference/`, beside the Unity helper
 scripts the Reference keeps in `~/.claude/toolkit/` (a `--project` install uses `.claude/toolkit/reference/`
 in the project). Every link into the Reference repo is rewritten to the local file — in the copy and in the
@@ -67,7 +67,7 @@ from the copy, so agents read files instead of fetching pages:
 - **In step with the skills** — the copy is the one the installed skills were written against.
 
 The copy comes from GitHub at install time, not from the npm package, so a Reference edit reaches agents
-with `bt-agent update` — no npm release needed. If the download fails, an existing copy is kept; with no
+with `codewrx update` — no npm release needed. If the download fails, an existing copy is kept; with no
 copy at all, the skills and persona keep the GitHub addresses and agents read the Reference from there.
 The persona names the local folder and keeps GitHub as the fallback for any file that is missing.
 Claude Code asks before reading outside the project, so a global install adds one read-only rule —
@@ -76,17 +76,17 @@ the installer added it). A global Claude Code install also trusts the toolkit's 
 `Bash(unity command bt_*)`, so `bt_status`, `bt_build_project`, `bt_export_level`, `bt_devserver_start` and the rest
 run without a prompt — and are not refused as a "deploy" in auto mode. Uninstall removes it the same way. It also adds a Claude Code `PreToolUse` hook on `Bash` that blocks a `sleep N` of 3 seconds
 or more — inside `until` / `while` loops too — and points the agent at the Agent Reference's `wait.mjs`, which waits
-for a port, URL, file, log line or command output instead; uninstall removes only that hook. `bt-agent doctor` checks that every local link resolves and says when GitHub has a
+for a port, URL, file, log line or command output instead; uninstall removes only that hook. `codewrx doctor` checks that every local link resolves and says when GitHub has a
 newer Reference.
 
 ### Disk usage report
 
 ```bash
-bt-agent diskinfo                 # print the report and save Desktop/disk-report-YYYY-MM-DD-HHMM.txt
-bt-agent diskinfo --no-save       # print only
-bt-agent diskinfo --folder ~/Documents/Repos   # scan just this folder
-bt-agent diskinfo --out report.txt
-bt-agent diskinfo --json          # machine-readable
+codewrx diskinfo                 # print the report and save Desktop/disk-report-YYYY-MM-DD-HHMM.txt
+codewrx diskinfo --no-save       # print only
+codewrx diskinfo --folder ~/Documents/Repos   # scan just this folder
+codewrx diskinfo --out report.txt
+codewrx diskinfo --json          # machine-readable
 ```
 
 One read-only pass over your home folder and the main system folders (`/Applications`, `/Library`,
@@ -103,15 +103,15 @@ outside it is walked.
 ### Freeing ports
 
 ```bash
-bt-agent kill --port 4444              # stop whatever is listening on port 4444
-bt-agent kill --port 4444 8888         # several ports (or 4444,8888)
-bt-agent kill --port 8000-8010         # an inclusive range
-bt-agent kill --pid 51234              # stop a process by id (or 51234,51240)
-bt-agent kill --list                   # every listening port with its process id and name
-bt-agent kill --list 3000-3999         # just these ports; stops nothing
-bt-agent kill --list --pid 51234       # the ports that process listens on
-bt-agent kill --port 4444 --force      # skip the polite request and force-kill at once
-bt-agent kill --pid 51234 --force      # the same for a process id (-9 works too)
+codewrx kill --port 4444              # stop whatever is listening on port 4444
+codewrx kill --port 4444 8888         # several ports (or 4444,8888)
+codewrx kill --port 8000-8010         # an inclusive range
+codewrx kill --pid 51234              # stop a process by id (or 51234,51240)
+codewrx kill --list                   # every listening port with its process id and name
+codewrx kill --list 3000-3999         # just these ports; stops nothing
+codewrx kill --list --pid 51234       # the ports that process listens on
+codewrx kill --port 4444 --force      # skip the polite request and force-kill at once
+codewrx kill --pid 51234 --force      # the same for a process id (-9 works too)
 ```
 
 Exactly one of `--port`, `--pid` or `--list` says what the values are, so a bare
@@ -124,13 +124,13 @@ it is still running after 3 seconds. On Windows the process and its children are
 force-killed with `taskkill /T /F`. Afterwards the ports are checked again, and any
 process a watcher (nodemon, pm2 …) has already restarted is reported. Ports are found
 with `lsof` on macOS, `ss` (or `lsof`) on Linux, and `netstat` on Windows. A process
-owned by another user needs `sudo`. bt-agent will not stop itself, the system init
+owned by another user needs `sudo`. codewrx will not stop itself, the system init
 process, or the Windows System process.
 
 ### Updating
 
 ```bash
-bt-agent update
+codewrx update
 ```
 
 `update` asks npm for the newest published version. If there is one it upgrades the
@@ -184,16 +184,16 @@ Changed configurations are backed up to `config.toml.bak`; repeated installs are
 and `--dry-run` writes nothing. Standard TOML sections and root dotted keys are supported;
 an inline `sandbox_workspace_write = { ... }` table is left untouched with an actionable
 error, so convert it to the section form above before retrying.
-`bt-agent doctor` checks the setting, and `bt-agent targets` lists its destination.
+`codewrx doctor` checks the setting, and `codewrx targets` lists its destination.
 Uninstall retains this configuration and its backup as user preferences. Selecting only
 non-Codex targets leaves Codex configuration untouched.
 
 Your instruction files are never truncated. The persona goes in as a managed block:
 
 ```markdown
-<!-- BEGIN BABYLON TOOLKIT PERSONA v1 -->
+<!-- BEGIN DESKTOP AGENT PERSONA v1 -->
 ...
-<!-- END BABYLON TOOLKIT PERSONA -->
+<!-- END DESKTOP AGENT PERSONA -->
 ```
 
 Re-running rewrites only what is between those markers, so the persona can be revised in a
@@ -201,13 +201,13 @@ later release while everything else in the file is left exactly as you wrote it.
 unmarked persona is converted to a managed block automatically; a persona you have reworded
 yourself is detected and left alone. Every modified file is backed up to `<file>.bak` first.
 
-Skill folders are tracked in `~/.babylon-toolkit/install-manifest.json`, so `update` and
+Skill folders are tracked in `~/.codewrx/install-manifest.json`, so `update` and
 `uninstall` only ever touch folders this package installed — a skill you wrote yourself that
 happens to be named `bt-something` is safe.
 
 ## Unity Bridge (App Builder)
 
-`bt-agent bridge` connects this computer to the Babylon Toolkit App Builder, so the builder's
+`codewrx bridge` connects this computer to the 3D App Builder, so the builder's
 chat can open, create, edit and export Unity projects and drive Blender installed here.
 
 Open the Unity Bridge dialog in the App Builder (the cube icon in the chat box), type your App
@@ -217,7 +217,7 @@ your App Builder projects folder, where Unity projects live beside the `Apps` fo
 Unity Bridge dialog fills it in):
 
 ```bash
-npx @babylonjs-toolkit/agent bridge --install-service --pair K7QM-2XWD --projects "/Users/you/Projects/Unity"
+npx @codewrx/bolt-desktop-agent bridge --install-service --pair K7QM-2XWD --projects "/Users/you/Projects/Unity"
 ```
 
 `--projects` is required with `--install-service` — the service runs at login, so the folder is never
@@ -226,11 +226,11 @@ reinstall without `--projects` keeps the folders stored by the first one.
 
 The command carries a single-use install code (valid for 10 minutes) that pairs this computer with
 your account — you never type a code anywhere. `--install-service` then copies the helper to
-`~/.babylon-toolkit/service/` and starts it now and every time you log in (a launchd agent on
+`~/.codewrx/service/` and starts it now and every time you log in (a launchd agent on
 macOS, a systemd user unit on Linux, a Startup-folder script on Windows). It logs to
-`~/.babylon-toolkit/bridge.log` (rotated at 5 MB). Run the command again to change the settings —
-it re-installs and restarts the service. `bt-agent bridge --uninstall-service` stops it and stops
-starting it at login; the pairing is kept until `bt-agent bridge logout`.
+`~/.codewrx/bridge.log` (rotated at 5 MB). Run the command again to change the settings —
+it re-installs and restarts the service. `codewrx bridge --uninstall-service` stops it and stops
+starting it at login; the pairing is kept until `codewrx bridge logout`.
 
 The App Builder can list the Unity projects in the projects folder, open one, or create a new one
 there — the project it opened or created last is the one every other Unity and Blender job works on.
@@ -254,12 +254,12 @@ current project, so two builders never drive Unity at the same time.
 | `--blender <path>` | The Blender executable to use |
 | `--no-scripts` | Never run C# or Python scripts on this computer, whatever Allow scripts says |
 
-Without `--install-service`, `bt-agent bridge [--pair <code>]` runs the bridge in the terminal until
+Without `--install-service`, `codewrx bridge [--pair <code>]` runs the bridge in the terminal until
 Ctrl-C. With no stored pairing and no `--pair`, it says so and exits: copy the install command from
-the Unity Bridge dialog. `bt-agent bridge status` shows the App Builders this computer is paired with
-and whether the service is installed; `bt-agent bridge logout [--server <url>]` unpairs it (all App
-Builders by default) and deletes the credentials. `bt-agent doctor` reports the service state too.
-Credentials and service settings live in `~/.babylon-toolkit/bridge.json`, readable by you only.
+the Unity Bridge dialog. `codewrx bridge status` shows the App Builders this computer is paired with
+and whether the service is installed; `codewrx bridge logout [--server <url>]` unpairs it (all App
+Builders by default) and deletes the credentials. `codewrx doctor` reports the service state too.
+Credentials and service settings live in `~/.codewrx/bridge.json`, readable by you only.
 
 Everything the App Builder asks for falls into one of three tiers, and this computer enforces
 them itself:
@@ -270,7 +270,7 @@ them itself:
 | scripts | Running C# or Python scripts | Only when **Allow scripts** is on for this computer in the App Builder's Unity Bridge dialog (on by default), and never with `--no-scripts` |
 | consent | Deleting, moving, renaming, building, changing project settings | Only after you approve it in the chat |
 
-The service is opt-in: `bt-agent install`, `bt-agent update` and the npm postinstall never start,
+The service is opt-in: `codewrx install`, `codewrx update` and the npm postinstall never start,
 pair or schedule the bridge.
 
 ## Skills
@@ -281,19 +281,19 @@ pair or schedule the bridge.
 | [`bt-plan`](skills/bt-plan/SKILL.md) | `/bt-plan` | Produce a detailed, task-checklist technical plan from a spec. Add `--heavy` for a decision-complete plan that keeps a long, fresh-context-per-task run cohesive, and `--parity` for numeric parity gates instead of the default functional proof. Runs in `TIME MATTERS` mode by default; `--no-time-limit` turns it off. |
 | [`bt-execute`](skills/bt-execute/SKILL.md) | `/bt-execute` | Implement one task, a range (`T3-T7`, `T12-`, `NEXT:3`) or all remaining tasks from a plan/spec; with no task id it runs the next unchecked task. Add `--auto-pilot` for an unattended overnight run that never stops for human input, `--strict` for an adversarial verifier on every task, and `--verbose` for an in-depth write-up of every task and the After Action Report on the dashboard. Runs in `TIME MATTERS` mode by default; `--no-time-limit` turns it off. |
 | [`bt-recon`](skills/bt-recon/SKILL.md) | `/bt-recon` | Deep-dive existing code — a subsystem named in a brief, or the whole codebase — and write an evidence-cited technical grounding spec (`.agents/recon/<slug>_recon.md`) plus, when it has UI, a plain-language user guide (`.agents/recon/<slug>_guide.md`). Built for taking over undocumented code; `bt-spec` and `bt-plan` read the recon as grounding. Includes an observe-only live pass when the brief gives a URL; `--refresh` updates a recon after code changes. |
-| [`bt-convert`](skills/bt-convert/SKILL.md) | `/bt-convert` | Convert source code to Babylon Toolkit TypeScript. |
+| [`bt-convert`](skills/bt-convert/SKILL.md) | `/bt-convert` | Convert source code to Babylon Toolkit TypeScript (BabylonJS game platform only). |
 | [`bt-copycat`](skills/bt-copycat/SKILL.md) | `/bt-copycat` | Re-create the specified website adapted to specified genre. |
 | [`bt-landing`](skills/bt-landing/SKILL.md) | `/bt-landing` | Re-design the landing page, splash screen, preloader and custom overlays. |
 | [`bt-gauntlet`](skills/bt-gauntlet/SKILL.md) | `/bt-gauntlet` | Agent based gauntlet loop engineering — web games, Unity levels, or Blender models. ([usage guide](#babylon-toolkit-loop-engineering-gauntlet-loop)) |
 | [`bt-prototype`](skills/bt-prototype/SKILL.md) | `/bt-prototype` | Create any number of award winning frontend prototypes. |
 | [`bt-design`](skills/bt-design/SKILL.md) | `/bt-design` | Implement high quality frontend and in-game designs. |
 | [`bt-hero`](skills/bt-hero/SKILL.md) | `/bt-hero` | Create smooth cinematic 3D scrolling hero sections. |
-| [`bt-atlas`](skills/bt-atlas/SKILL.md) | `/bt-atlas` | Make `TextureAtlasSkin` skin sets for any model (characters, creatures, vehicles, props, weapons, buildings) that drop onto the same mesh and UVs: AI repaint of the atlas composited inside the UV islands (default: outfits, materials, faces, fur, weathering), or `--painter` (team kits, faction colours, markings, liveries, numbers, names, text and logos) painted by script in the model's 3D frame, rigged models in their rest pose, so designs line up across UV seams and never mirror on mirrored UV islands. |
-| [`bt-unwrap`](skills/bt-unwrap/SKILL.md) | `/bt-unwrap` | Turn a rough AI-generated (or any) 3D model into a clean, web-ready game asset in one headless Blender run: repair the geometry, decimate to a face budget (lost shape re-baked as a normal map), orient it to glTF / BabylonJS forward at real-world scale, give it a new UV layout of large islands (less space for surfaces nobody sees), bake the source textures onto it, and paint the sharp reference images back on — straight and three-quarter views, each camera solved from the silhouette, one view per face, seams kept off logos, and the model's own texture kept where images and geometry disagree (engines, cockpits) — so a melted, fragmented texture comes out crisp instead of smeared. GLB / glTF / FBX / OBJ / USD / PLY / STL / Alembic / .blend in; GLB / glTF / FBX / OBJ / USD / .blend out with 2048 WebP textures (4096 on request), a single-sided PBR material, optional Draco and LODs, before/after renders, coverage and clutter maps, the UV island map for `bt-atlas`, and a JSON report with acceptance checks for plans. `--refs`, `--faces`, `--length`, `--texture-size`, `--unwrap views\|smart\|keep`, `--analyze`. It finds Blender through bt-blender's shared launcher module, so it needs the bt-blender skill installed beside it (bt-agent installs every skill together); `bt-blender.mjs unwrap …` runs the same pipeline. |
+| [`bt-atlas`](skills/bt-atlas/SKILL.md) | `/bt-atlas` | Make `TextureAtlasSkin` skin sets (BabylonJS game platform) for any model (characters, creatures, vehicles, props, weapons, buildings) that drop onto the same mesh and UVs: AI repaint of the atlas composited inside the UV islands (default: outfits, materials, faces, fur, weathering), or `--painter` (team kits, faction colours, markings, liveries, numbers, names, text and logos) painted by script in the model's 3D frame, rigged models in their rest pose, so designs line up across UV seams and never mirror on mirrored UV islands. |
+| [`bt-unwrap`](skills/bt-unwrap/SKILL.md) | `/bt-unwrap` | Turn a rough AI-generated (or any) 3D model into a clean, web-ready game asset in one headless Blender run: repair the geometry, decimate to a face budget (lost shape re-baked as a normal map), orient it to glTF forward (BabylonJS, three.js) at real-world scale, give it a new UV layout of large islands (less space for surfaces nobody sees), bake the source textures onto it, and paint the sharp reference images back on — straight and three-quarter views, each camera solved from the silhouette, one view per face, seams kept off logos, and the model's own texture kept where images and geometry disagree (engines, cockpits) — so a melted, fragmented texture comes out crisp instead of smeared. GLB / glTF / FBX / OBJ / USD / PLY / STL / Alembic / .blend in; GLB / glTF / FBX / OBJ / USD / .blend out with 2048 WebP textures (4096 on request), a single-sided PBR material, optional Draco and LODs, before/after renders, coverage and clutter maps, the UV island map for `bt-atlas`, and a JSON report with acceptance checks for plans. `--refs`, `--faces`, `--length`, `--texture-size`, `--unwrap views\|smart\|keep`, `--analyze`. It finds Blender through bt-blender's shared launcher module, so it needs the bt-blender skill installed beside it (codewrx installs every skill together); `bt-blender.mjs unwrap …` runs the same pipeline. |
 | [`bt-blender`](skills/bt-blender/SKILL.md) | `/bt-blender` | Model game assets in headless Blender from reference images, a sketch sheet or a description, with a tested construction kit (rounded sections with real corner radii lofted through stations, lathed and traced parts, subdivision cages whose holding loops hit a target radius, radius-driven bevels, smooth shading with crisp design lines, welds that keep hard edges, moulded parts inflated from one silhouette). A **standard build** (the default) uses the references as a guide: a short brief, the views registered to scale, their outlines traced so sizes are read instead of guessed, the primary masses first, then one overlay sheet of reference and model outlines and a render at the asset's real in-game pixel height, with two correction passes at most. A **parity build** (`build … --parity`) makes the references the acceptance test: a view-consistency check, a real-scale blueprint, traced design curves with stamped parts and a trace gate, a parts-coverage check, a gated blockout, then every pass graded against the references — station widths MATCH / CLOSE / WRONG, corner radii (equal depth on the model, circle fit on images), shading continuity and a world-scale silhouette IoU gate. Both tiers run an asset QA gate (z-fighting, floating parts, flipped or inside-out normals, topology, UV overlap, empty material slots, skin weights) and an assembly check (gaps, embed depth, attachments, spec sizes), and export glTF / GLB for BabylonJS (float bakes converted to sRGB bytes, tangents, Geometry Nodes instances realised or GPU-instanced, optional Draco / meshopt / WebP, Khronos glTF-Validator) or FBX by the Unity case table, re-imported to prove the size. Eleven domain references with tested helper modules cover hard surface, vehicles, environments, characters and creatures, rigging and animation, sculpting and retopology, UVs and PBR bakes, Geometry Nodes, procedural generation, engine export and art style. `trace`, `overlay-sheet`, `review-render`, `qa-check`, `assembly-check`, `export`, `run <build.py>`; parity adds `view-consistency`, `blueprint`, `trace-adherence`, `coverage-check`, `measure-stations`, `world-gate`. `unwrap` passes straight through to the separate bt-unwrap skill for repairing and re-texturing an existing model. |
 | [`bt-optimize`](skills/bt-optimize/SKILL.md) | `/bt-optimize` | Make an exported Unity scene run fast in the browser: profile the BabylonJS frame (draw calls per pass, every main-pass draw by the object that owns it, shadow casters per cascade, lights, post-processing), then fix the causes on a copy of the scene — the one scene to export afterwards: rigid skinned meshes turned into plain meshes, repeated props instanced (off lightmaps and light probes), static objects that animate unfrozen, repeated deforming characters made an instanced VAT crowd, practical lights baked, point / spot shadows removed, shadow casters that shadow nothing visible pruned, static / lightmap unlocks, and static meshes and LOD groups merged when that saves draws; then re-bake, verify the copy against its source, export, and prove frame rate and look against the original in Unity, the browser and the game. Its `planning.md` is the playbook bt-spec and bt-plan follow to spec or Quick Plan the same work ("create a quick plan to optimize Level01.unity"). `--no-combine`, `--combine-only`, `--keep-gi`, `--instance-from:2`. |
-| [`bt-profile`](skills/bt-profile/SKILL.md) | `/bt-profile` | Find what makes a web app slow and list the fixes (spec them with `/bt-spec`, or apply them with `--auto-fix`) — built for BabylonJS / Babylon Toolkit games, usable on any front end (give it a URL and the project folder): drive the running game in Chrome through a repeatable scenario (a cold load, a level start, a countdown), record the CPU profile, allocations, every frame and every GPU pipeline compile (with `--gpu-cold`, as on a first visit), map each millisecond to its source line and owner (your code, the toolkit runtime, BabylonJS, Havok, React), then list the fixes, or with `--auto-fix` apply them one at a time and re-measure each. Writes `.agents/profile/<slug>/dashboard.html` (live progress, Print / Download PDF) and a spec-ready `findings.md`. `--auto-fix`, `--snapshots`, `--watch`, `--gpu-cold`, `--stop`, `--resume`, `--restart`, `--project`, `--slug`. |
-| [`bt-transcribe`](skills/bt-transcribe/SKILL.md) | `/bt-transcribe` | Turn training videos — one video, a list, a folder or a whole YouTube playlist (any site yt-dlp reads, plus local video and audio files) — into transcripts an AI can port a game from. The words come from the best source available, falling back tier by tier: creator captions (or a sidecar / embedded subtitle track), local Whisper (whisper.cpp large-v3-turbo with voice-activity detection, primed with the title, chapters and game-dev jargon — free and offline), YouTube automatic captions, then a paid cloud API only with `--cloud`. The picture comes too, because tutorials show what they do not say: keyframes at the settled end of every on-screen change (a finished graph, a filled-in Inspector), full-resolution stills and enlarged zoom crops on demand for node names and values, and optional macOS Vision OCR. Writes `.agents/transcripts/<slug>/`: a Markdown document per video (front matter, chapters, timestamped paragraphs with frames in place, and Steps / Values / Logic notes the agent writes from transcript and frames together), JSON, an index, and a porting digest by game system (architecture, player, AI, mechanics, animation, UI, audio, level design, tuning values, assets, Babylon Toolkit implementation map) that is the brief for `/bt-spec`. Resumable; `zip` bundles it for upload. `doctor --install`, `run`, `fetch --only`, `frame --at --region`, `ocr`, `status`, `zip`, `clean-media`. |
+| [`bt-profile`](skills/bt-profile/SKILL.md) | `/bt-profile` | Find what makes a web app slow and list the fixes (spec them with `/bt-spec`, or apply them with `--auto-fix`) — built for browser games, usable on babylon.js, three.js, Unreal WASM and Unity WebGL games and any front end (give it a URL and the project folder): drive the running game in Chrome through a repeatable scenario (a cold load, a level start, a countdown), record the CPU profile, allocations, every frame and every GPU pipeline compile (with `--gpu-cold`, as on a first visit), map each millisecond to its source line and owner (your code, the toolkit runtime, BabylonJS, Havok, React), then list the fixes, or with `--auto-fix` apply them one at a time and re-measure each. Writes `.agents/profile/<slug>/dashboard.html` (live progress, Print / Download PDF) and a spec-ready `findings.md`. `--auto-fix`, `--snapshots`, `--watch`, `--gpu-cold`, `--stop`, `--resume`, `--restart`, `--project`, `--slug`. |
+| [`bt-transcribe`](skills/bt-transcribe/SKILL.md) | `/bt-transcribe` | Turn training videos — one video, a list, a folder or a whole YouTube playlist (any site yt-dlp reads, plus local video and audio files) — into transcripts an AI can port a game from. The words come from the best source available, falling back tier by tier: creator captions (or a sidecar / embedded subtitle track), local Whisper (whisper.cpp large-v3-turbo with voice-activity detection, primed with the title, chapters and game-dev jargon — free and offline), YouTube automatic captions, then a paid cloud API only with `--cloud`. The picture comes too, because tutorials show what they do not say: keyframes at the settled end of every on-screen change (a finished graph, a filled-in Inspector), full-resolution stills and enlarged zoom crops on demand for node names and values, and optional macOS Vision OCR. Writes `.agents/transcripts/<slug>/`: a Markdown document per video (front matter, chapters, timestamped paragraphs with frames in place, and Steps / Values / Logic notes the agent writes from transcript and frames together), JSON, an index, and a porting digest by game system (architecture, player, AI, mechanics, animation, UI, audio, level design, tuning values, assets, runtime implementation map) that is the brief for `/bt-spec`. Resumable; `zip` bundles it for upload. `doctor --install`, `run`, `fetch --only`, `frame --at --region`, `ocr`, `status`, `zip`, `clean-media`. |
 | [`bt-admin`](skills/bt-admin/SKILL.md) | `/bt-admin` | One dashboard (`.agents/dashboard.html`) of everything the bt-* skills leave under `.agents/` — features, recons, profiles, gauntlets, optimize runs, prototypes, agent tests — with kind, status, size, age and open follow-ups, and cleanup of what you are done with: `/bt-admin clean <ids>` or by `--kind`, `--status`, `--older-than`, always a dry run first and deleted only when you confirm. `/bt-admin serve` puts working Delete buttons on the dashboard (localhost only). Work that is running, just changed or still has open follow-ups is guarded, and anything it did not write (another host's `.agents/skills/`) is never touched. |
 
 Every tool derives the slash-command from the **folder name** (`bt-spec/` → `/bt-spec`) and reads
@@ -427,8 +427,8 @@ builder writes the tests and the independent verifier judges them.
 Auto-pilot is for running a 50-task plan overnight. There is no one to ask, so `bt-execute`
 owns the whole pipeline — code, UI, shaders, generated art and audio, Blender, Unity, export,
 build, dev server and visual QA — and makes every call itself: it first looks the answer up in the
-brief, plan, spec and `SPEC.md`, then the Babylon Toolkit Agent Reference (Unity → interactive glTF
-→ BabylonJS script components), then the codebase, then senior-developer default — and logs each
+brief, plan, spec and `SPEC.md`, then the Agent Reference and the project's game-platform document (on
+BabylonJS: Unity → interactive glTF → script components), then the codebase, then senior-developer default — and logs each
 one. It never asks a question and never ends its
 turn until the requested range, or every task, is done; it stops early only for a missing plan, a
 bad range, a stop point named in the brief, or you telling it to stop. Nothing is relaxed on quality: every task still has passing tests
@@ -476,9 +476,9 @@ Where each tool looks for PROJECT-LOCAL skills (only when the user explicitly re
 > `bt-atlas/scripts/` + `bt-atlas/references/`, `bt-unwrap/scripts/`, `bt-blender/scripts/` + `bt-blender/references/`, `bt-optimize/scripts/`, `bt-profile/scripts/` + `bt-profile/templates/` and `bt-transcribe/scripts/` + `bt-transcribe/templates/` assets must be present in every location.
 
 
-# Babylon Toolkit Loop Engineering (Gauntlet Loop)
+# AI Loop Engineering (Gauntlet Loop)
 
-**What it is in one line:** you give it a brief and a quality bar; it interviews you, locks a **target image** and the **cameras** every screenshot is taken from, writes a loop card, then runs rounds of *build → capture real evidence → fresh harsh critic scores a rubric and returns the full gap list → record* until the success condition passes or a boundary fires — building with **BabylonJS + the Babylon Toolkit, never Three.js**. All state lives in `.agents/gauntlet/<name>/`, so you can stop any time and resume days or weeks later.
+**What it is in one line:** you give it a brief and a quality bar; it interviews you, locks a **target image** and the **cameras** every screenshot is taken from, writes a loop card, then runs rounds of *build → capture real evidence → fresh harsh critic scores a rubric and returns the full gap list → record* until the success condition passes or a boundary fires. All state lives in `.agents/gauntlet/<name>/`, so you can stop any time and resume days or weeks later.
 
 ### Two deliverable kinds, one loop
 
@@ -486,7 +486,7 @@ The round protocol, critic contract, stall ladder and resume machinery are ident
 
 | Kind | The builder edits | Evidence is |
 | --- | --- | --- |
-| `web-game` | BabylonJS / Toolkit TypeScript, scene code, shaders, UI | the running game in a browser |
+| `web-game` | game code on the project's game platform (BabylonJS / Toolkit TypeScript by default), scene code, shaders, UI | the running game in a browser |
 | `unity` | a Unity scene via the Unity CLI — terrain, light rig, reflection probes, bake settings, fog, tonemapping — with headless Blender as the tool for low-level model work (in place, so GUIDs survive) | a **Unity camera snapshot** rendered straight to PNG each round — the loop stays in Unity. The export + browser check is a deliberate checkpoint, and what you export (whole level, or one asset as a container) is your call at the time |
 
 Each kind's prerequisite gate, part taxonomy, verify recipe and failure table live in `skills/bt-gauntlet/references/`.
@@ -714,7 +714,3 @@ Deploy, spending, credentials, deletion, and messaging are always behind your ex
 | `/bt-gauntlet --resume [x]` | Continue a job in any (brand-new) session |
 | `/bt-gauntlet --status [x]` | Read-only: one job's detail, or the index of all jobs |
 | `/bt-gauntlet --stop [x]` | Park a job deliberately, print its resume command |
-
-# Babylon Toolkit Agent Persona (@babylonjs-toolkit/agent)
-
-Simply ask your agent to install the `Babylon Toolkit Agent` for you.

@@ -1,0 +1,6 @@
+{"t0": 1765340000.0, "path": "/index.html", "status": 200, "bytes": 12445}
+{"t0": 1765340001.0, "path": "/TestProject/Binaries/Wasm/TestProject.wasm", "status": 200, "bytes": 30000000}
+{"t0": 1765340002.0, "path": "/TestProject/Content/Paks/pakchunk0-Wasm.ucas", "status": 206, "range": "bytes=0-999", "bytes": 1000}
+{"t0": 1765340002.5, "path": "/TestProject/Content/Paks/pakchunk0-Wasm.ucas", "status": 206, "range": "bytes=1000-1999", "bytes": 1000}
+{"t0": 1765340009.0, "path": "/TestProject/Content/Paks/pakchunk2-Wasm.ucas", "status": 200, "bytes": 5000}
+{"t0": 1765339990.0, "path": "/old-run.js", "status": 200, "bytes": 999}

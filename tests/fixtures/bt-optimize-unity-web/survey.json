@@ -1,0 +1,135 @@
+{
+  "tool": "BtWebOptimize.Survey",
+  "unityVersion": "6000.6.6f1",
+  "surveyedAt": "2026-12-10T03:27:46.8687710Z",
+  "instanceFrom": 4,
+  "renderPipeline": {
+    "asset": "Assets/Settings/PC_RPAsset.asset",
+    "type": "UniversalRenderPipelineAsset",
+    "srpBatcher": "True",
+    "shadowDistance": "50",
+    "shadowCascades": "4"
+  },
+  "profiles": [
+    {
+      "profile": "Assets/Settings/Build Profiles/WebGL.asset",
+      "hasPlayerSettingsOverride": false,
+      "autoGraphicsApi": true,
+      "graphicsApis": [
+        "OpenGLES3"
+      ],
+      "compression": "Gzip",
+      "decompressionFallback": false,
+      "strippingLevel": "Minimal",
+      "stripEngineCode": true,
+      "codeGeneration": "OptimizeSpeed",
+      "codeOptimization": "RuntimeSpeed",
+      "exceptionSupport": "ExplicitlyThrownExceptionsOnly",
+      "dataCaching": false,
+      "wasm2023": true,
+      "staticBatching": false,
+      "textureCompression": "DXTC",
+      "debugSymbols": "Off",
+      "template": "PROJECT:CodewrxBridge",
+      "scenes": [
+        "Assets/Scenes/Scene01.unity",
+        "Assets/Scenes/Scene02.unity",
+        "Assets/Scenes/Scene03.unity"
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "path": "Assets/Scenes/Scene01.unity",
+      "gameObjects": 230,
+      "renderers": 226,
+      "skinnedRenderers": 0,
+      "triangles": 2900,
+      "drawsEstimate": 226,
+      "staticRenderers": 0,
+      "batchingStaticRenderers": 0,
+      "shadowCasters": 226,
+      "repeatedGroups": 1,
+      "repeatedRenderers": 225,
+      "lodGroups": 0,
+      "occlusionBaked": false,
+      "groups": [
+        {
+          "mesh": "Library/unity default resources:Cube",
+          "materials": [
+            "Assets/Materials/Scene01_Pillar.mat"
+          ],
+          "count": 225,
+          "trianglesEach": 12,
+          "submeshes": 1,
+          "repeated": true,
+          "staticCount": 0,
+          "batchingStaticCount": 0,
+          "movers": 0,
+          "instancingOnAllMaterials": false,
+          "srpBatcherCompatible": false,
+          "shadowCasters": 225,
+          "samplePaths": [
+            "Pillars/Pillar_14_10",
+            "Pillars/Pillar_14_07",
+            "Pillars/Pillar_07_07"
+          ]
+        },
+        {
+          "mesh": "Library/unity default resources:Plane",
+          "materials": [
+            "Assets/Materials/Scene01_Floor.mat"
+          ],
+          "count": 1,
+          "trianglesEach": 200,
+          "submeshes": 1,
+          "repeated": false,
+          "staticCount": 0,
+          "batchingStaticCount": 0,
+          "movers": 0,
+          "instancingOnAllMaterials": false,
+          "srpBatcherCompatible": false,
+          "shadowCasters": 1,
+          "samplePaths": [
+            "Floor"
+          ]
+        }
+      ],
+      "materials": [
+        {
+          "path": "Assets/Materials/Scene01_Pillar.mat",
+          "shader": "Universal Render Pipeline/Lit",
+          "gpuInstancing": false,
+          "srpBatcher": "not compatible",
+          "renderers": 225
+        },
+        {
+          "path": "Assets/Materials/Scene01_Floor.mat",
+          "shader": "Universal Render Pipeline/Lit",
+          "gpuInstancing": false,
+          "srpBatcher": "not compatible",
+          "renderers": 1
+        }
+      ],
+      "lights": [
+        {
+          "path": "Sun",
+          "type": "Directional",
+          "mode": "Realtime",
+          "shadows": "Soft"
+        }
+      ],
+      "largestTextures": [],
+      "largestAudio": []
+    }
+  ],
+  "totals": {
+    "scenes": 1,
+    "renderers": 226,
+    "triangles": 2900,
+    "drawsEstimate": 226,
+    "repeatedGroups": 1,
+    "repeatedRenderers": 225,
+    "shadowCasters": 226
+  }
+}

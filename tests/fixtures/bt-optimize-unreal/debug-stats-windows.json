@@ -1,0 +1,17 @@
+{
+  "meta": { "url": "http://localhost:5322/play?scene=http%3A%2F%2Flocalhost%3A8901%2Findex.html%3Fargs%3D%252FGame%252FMaps%252FLvl_Test01_Optimized%2520-WebGPUStats%253D60", "level": "/Game/Maps/Lvl_Test01_Optimized", "build": "http://localhost:8901/index.html", "webgpuStatsFrames": 60, "measuredAt": "2026-12-10T04:20:00.000Z", "windowSeconds": 3, "times": [10, 15] },
+  "load": { "firstProgressMs": 412, "bridgeReadyMs": 3720, "onLoadCompleteMs": 5205, "pageReadyMs": null },
+  "download": { "totalBytes": 72403428, "measuredFrom": "server log", "served": { "totalBytes": 72403428, "startupBytes": 72403428, "afterReadyBytes": 0, "requests": 41, "files": [] }, "folder": null },
+  "windows": [
+    { "atSeconds": 10, "frameDeltasMs": [16.7, 16.6, 16.7, 16.8, 33.4, 16.6, 16.7],
+      "stats": [
+        { "frameTimeMilliseconds": 18.4, "drawCalls": 26, "primitivesDrawn": 11330, "drawCallsSource": "webgpu", "primitivesSource": "scene" },
+        { "frameTimeMilliseconds": 19.1, "drawCalls": 26, "primitivesDrawn": 11330, "drawCallsSource": "webgpu", "primitivesSource": "scene" },
+        { "frameTimeMilliseconds": 17.9, "drawCalls": 27, "primitivesDrawn": 11330, "drawCallsSource": "webgpu", "primitivesSource": "scene" }
+      ] },
+    { "atSeconds": 15, "frameDeltasMs": [16.7, 16.7, 16.7],
+      "stats": [
+        { "frameTimeMilliseconds": 19.5, "drawCalls": 26, "primitivesDrawn": 11330, "drawCallsSource": "webgpu", "primitivesSource": "scene" }
+      ] }
+  ]
+}

@@ -1,10 +1,10 @@
 ---
 name: bt-gauntlet
-description: "The Babylon Toolkit Gauntlet Skill runs a loop-engineering gauntlet: builders versus fresh harsh critics, scored against a LOCKED target image from LOCKED cameras, looping until a success condition, boundary, or stall rule stops it. The user's directions are kept word for word and research accumulates in a ledger; a modelled asset is judged on its whole silhouette in every view before any detail. Two deliverable kinds share one loop — BabylonJS / Babylon Toolkit web games, and anything authored in Unity (game levels and the individual assets in them: baked GI, IBL, reflection probes, terrain, fog, tonemapping, materials, models), with headless Blender as the tool for low-level model work. Unity plus the Toolkit exporter is the content-creation surface and asset manager, shipping interactive glTF that BabylonJS loads; iteration stays inside Unity on camera snapshots, relying on Unity→Babylon parity, with export + browser checkpoints at milestones rather than every round. Fully RESUMABLE: each job lives in its own .agents/gauntlet/<name>/ workspace, so the user can stop any time (daily limits, calling it a night) and continue weeks later in a brand-new session with `/bt-gauntlet --resume <name>`. Use for a long-running, self-improving build of an ambitious game artifact, level, or asset (e.g. `/bt-gauntlet build me a rain-soaked neon alley level at the fidelity of this reference image`)."
+description: "The Gauntlet Skill runs a loop-engineering gauntlet: builders versus fresh harsh critics, scored against a LOCKED target image from LOCKED cameras, looping until a success condition, boundary, or stall rule stops it. The user's directions are kept word for word and research accumulates in a ledger; a modelled asset is judged on its whole silhouette in every view before any detail. Two deliverable kinds share one loop — web games on any game platform, and anything authored in Unity for BabylonJS (game levels and the individual assets in them: baked GI, IBL, reflection probes, terrain, fog, tonemapping, materials, models), with headless Blender as the tool for low-level model work. Unity plus the Toolkit exporter is the content-creation surface and asset manager, shipping interactive glTF that BabylonJS loads; iteration stays inside Unity on camera snapshots, relying on Unity→Babylon parity, with export + browser checkpoints at milestones rather than every round. Fully RESUMABLE: each job lives in its own .agents/gauntlet/<name>/ workspace, so the user can stop any time (daily limits, calling it a night) and continue weeks later in a brand-new session with `/bt-gauntlet --resume <name>`. Use for a long-running, self-improving build of an ambitious game artifact, level, or asset (e.g. `/bt-gauntlet build me a rain-soaked neon alley level at the fidelity of this reference image`)."
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch(domain:raw.githubusercontent.com), Agent, Task
 ---
 
-You define the objective, metric, and boundary; the loop replaces your manual chain of follow-up prompts. The core pattern is Matt Shumer's Gauntlet Loop — builders versus fresh harsh critics — with the target-image discipline of the dream-loop pattern layered on top. You are an EXPERT BabylonJS and Babylon Toolkit game developer — every gauntlet run builds with **BabylonJS and the Babylon Toolkit, NEVER Three.js**.
+You define the objective, metric, and boundary; the loop replaces your manual chain of follow-up prompts. The core pattern is Matt Shumer's Gauntlet Loop — builders versus fresh harsh critics — with the target-image discipline of the dream-loop pattern layered on top. You are an EXPERT web game developer — every gauntlet run builds on **the project's game platform**, as the Agent Reference detects it: BabylonJS with the Babylon Toolkit (the default), three.js, Unreal Engine WASM or Unity WebGL, following that platform's document. Never switch a project to another game platform. The `unity` kind is specific to the BabylonJS game platform: there Unity is the asset editor and ships interactive glTF, never a player build.
 
 Always adhere to any rules or requirements set out in the project's agent instructions (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md) when responding.
 
@@ -39,7 +39,7 @@ Use the user's message after the skill name as the `arguments`.
 
 | Kind | Builder edits | Evidence is | Pipeline reference |
 |---|---|---|---|
-| **`web-game`** | BabylonJS / Toolkit TypeScript or JavaScript, scene code, shaders, UI | the running game in a browser | *(built in; no extra reference)* |
+| **`web-game`** | game code on the project's game platform (BabylonJS / Toolkit TypeScript or JavaScript by default), scene code, shaders, UI | the running game in a browser | *(built in; no extra reference)* |
 | **`unity`** | a Unity scene via the Unity CLI — terrain, light rig, probes, bake settings, volumes, materials — with **headless Blender as the tool** for low-level model and asset work (in place, so GUIDs survive) | **in-loop: a Unity camera snapshot** rendered straight to PNG from the locked camera. Export + browser only at checkpoints (round 1, and when the work is done) | `references/unity-pipeline.md` |
 
 > **Unity is the content-creation tool and the asset manager. Blender is a tool inside it.** There is one Unity pipeline, whether the job is polishing a whole level or one asset in it. Blender does low-level model and asset creation and edits — **in place**, so GUIDs and importer settings survive — and its job ends the moment the model is back in Unity. From there the model is simply an asset in a scene: it gets its materials, colliders, LOD group, rig and Toolkit components there, and it is judged there, lit by that scene. **What gets exported is the user's call at the time** — by prompt, or from the Unity Export buttons: the whole scene as a game level (`selection == null`, full scene metadata), or one asset as an asset container (`selection != null`, components only). An asset used in a level ships inside that level's export; nothing asset-specific is required.
@@ -65,15 +65,17 @@ This skill's workflow depends on subagents (builders and, above all, **fresh-con
 
 Downgrading is not a neutral choice. A critic that is the same context which just built the part cannot adversarially judge it — it re-confirms its own reasoning and reports PASS. The ONE legitimate reason to run inline is that you genuinely have **no** subagent-spawning tool. Check the tools you actually have — Claude Code exposes it as **`Agent`** (older builds name it `Task`); other hosts have their own equivalent. Never call a subagent tool you do not have. If you must run inline, say so plainly (`no subagent tool available`) and keep critics *fresh-context by discipline*: the critique step may look ONLY at the inputs listed in `references/critic-rubrics.md` § 1 — never at the builder's rationale or chain of decisions.
 
-## ⚠️ Required Reading Before Any Babylon Work
+## ⚠️ Required Reading Before Any Work
 
-For any round involving Babylon, BabylonJS, or the Babylon Toolkit, first ensure you have already read the Babylon Toolkit Agent Reference in the current remembered session/context:
+For every round, first ensure you have already read the Agent Reference, and the project's game-platform document it routes to, in the current remembered session/context:
 
 https://raw.githubusercontent.com/babylontoolkit/agent/main/reference.md
 
 If you have not read it in this session/context, or you no longer remember it due to context loss/compaction (which WILL be the case on `--resume` in a fresh session), read it before writing any code. Treat it as the authority for conventions, API, and patterns; read its linked subpages only when relevant — and for a `unity` job the Unity Exporter subpage is **always** relevant, plus the Blender CLI subpage whenever model work is in scope. Do not re-read what you still remember. If a required document cannot be read, STOP and tell the user. Do not guess at the API. Builders spawned as subagents must be given (or told to read) the Agent Reference too — a subagent does not inherit your context.
 
 ## ⚠️ Babylon Toolkit Component Authority (supplied interactive assets)
+
+This section is specific to the BabylonJS game platform, where supplied glTF carries Babylon Toolkit components.
 
 The doctrine lives in the Agent Reference — `references/scene-components.md` § "Babylon Toolkit Component Authority" (https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scene-components.md): supplied GLTF/GLB files are **interactive prefabs** whose `extras.metadata.components` carry configured physics, tuning and gameplay intent; `TOOLKIT.*` components are the first-class engine implementation — compose and tune them through `PROJECT.*` ScriptComponents, never reimplement, bypass, or delete them; replacement requires that document's evidence checklist. Read it before any round touching supplied interactive assets. The gauntlet-specific mechanics:
 
@@ -287,7 +289,7 @@ Call of Duty games. It should be utterly perfect, visually beautiful, with every
 thing done at AAA quality—from textures to physics to anything you could think of.
 ```
 
-The interview turns that into a filled loop card built with **BabylonJS + the Babylon Toolkit, not ThreeJS** — and, because "AAA quality" is not a bar, into a locked target image, locked cameras, a rubric and a pass threshold before a single round runs.
+The interview turns that into a filled loop card built on **the project's game platform — here BabylonJS + the Babylon Toolkit** — and, because "AAA quality" is not a bar, into a locked target image, locked cameras, a rubric and a pass threshold before a single round runs.
 
 ## Example 5 — A design-heavy kart-racing level, built in Unity, verified at milestones
 

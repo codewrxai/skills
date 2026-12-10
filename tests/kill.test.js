@@ -16,7 +16,7 @@ const {
 } = require('../lib/kill/ports');
 const { parseKillArgs } = require('../lib/kill/cli');
 
-const CLI = path.join(__dirname, '..', 'bin', 'bt-agent.js');
+const CLI = path.join(__dirname, '..', 'bin', 'codewrx.js');
 
 test('port specs: single, range, comma list, leading colon, dedupe and sort', () => {
   assert.deepEqual(parsePortSpecs(['4444']), [4444]);

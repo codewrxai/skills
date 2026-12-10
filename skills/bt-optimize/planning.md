@@ -9,6 +9,11 @@ does the same work in one go; a spec or plan adds the dashboard, checkpoints and
 
 Not this playbook: a slow web app, script or UI (that is bt-profile), or authoring a new level.
 
+**Pick the game platform first** (`SKILL.md` → *Game platform — pick the route first*). The decisions and tasks below
+O1–O11 are the **Unity → BabylonJS** pass. A Blender scene for a three.js game follows **Blender → three.js (B1–B7)**
+at the end of this playbook, a Unity project shipped as its own Web player follows **Unity → Web (U1–U8)** after
+it, and an Unreal Engine web game follows **Unreal → WASM (R1–R8)** at the very end.
+
 ## What every optimization delivers
 
 1. **One scene to export.** All work happens on the working copy `<Scene>_Optimized.unity` beside the source. The
@@ -102,3 +107,183 @@ uncertainty to name: whether the crowd's Animators keep their own state in the V
   pinned comparison counts only when the paired shots show the same view.
 - Snapshots per visual task: the Unity capture and the browser shot at one pinned pose, before → after.
 - Never commit, and never delete the source, the working copy or an earlier copy; tidying old scenes is the user's call.
+
+---
+
+## Blender → three.js (B1–B7)
+
+The pass is [`platforms/blender-three.md`](platforms/blender-three.md): `scripts/blender/optimize_scene.py`
+(`survey`, `tune`, `export`) and `scripts/qa/profile-three.mjs`, compared with `compare-profiles.mjs`. Use it for
+"optimize `content/level.blend`", "the three.js scene draws too much", "instance the props in this .blend".
+
+### What it delivers
+
+1. **One GLB to load.** The working copy `<scene>_optimized.blend` beside the source and its export
+   `content/export/<scene>_optimized.glb`; the source `.blend` and its GLB stay the baseline. The game's one scene URL
+   is pointed at the optimized GLB.
+2. **Measured, not guessed.** Draw calls per pass (shadow maps, other targets, main), frame times, triangles,
+   geometries, textures and programs before → after at the same pinned poses, plus `drawOwners` per pin.
+3. **The same look.** Pinned shots of both GLBs at every pose, side by side, and a clean console.
+
+### The standard decisions
+
+| # | Decision | Default | How it is proven |
+|---|---|---|---|
+| B1 | Work on the working copy; the source is the baseline | `tune` writes `<scene>_optimized.blend`, always rebuilt from the source | `tune.json` → `sourceUnchanged: true`; the source's hash and modification time unchanged |
+| B2 | Account for every draw before planning | Pinned poses (`--pin 3,6`, plus a close view of the repeated props in a poses file) saved to the feature's `tests/poses-pinned.json` and replayed with `--poses` | Every owner group of 5%+ of main-pass draws is fixed or has a reason; `mainDraws` = `frameMainDraws` |
+| B3 | Instance every repeated mesh | `--instance-from 2`: identical copies (same topology, coordinates within 0.1 mm, same materials) become linked duplicates under one parent and export as `EXT_mesh_gpu_instancing` | `export.json` → `gpuInstanced` lists each group with its count; `drawOwners.repeats` has no blocker left for them |
+| B4 | Never remove a node the game uses | Names found in the game's code (`--code src`) and `--exclude` are never instanced or joined | `survey.json` → `protected` with the file that names each |
+| B5 | Join only neighbours | Unique static meshes with the same materials whose boxes touch (`--gap 0.25`, `--spread 3`) | `tune.md` lists each join and its draws saved |
+| B6 | Web export settings | bt-blender's `export_asset` settings with GPU instancing, meshopt and WebP; textures capped at 2048 px | `export.json` → `settings`, `extensions_used`, bytes before → after |
+| B7 | Lights, shadows, materials and LOD are game code | Reported with their measured cost, proposed as follow-ups, never changed by the pass | — |
+
+**Questions worth asking:** none by default. Ask only when the game finds objects by a pattern the code search
+cannot see (names built at run time): which objects must keep their own node — default: the `--code` search result.
+
+**Find these in the project before writing** (never ask): the `.blend` and its current GLB (`content/export/`); the
+code that loads it (`grep -rn "<scene>.glb" src`); the dev server command and a free port; an earlier run's
+`.agents/optimize/<scene>/` or `tests/poses-pinned.json` to reuse.
+
+### The standard task list
+
+Blender work on one project stays on one track.
+
+- **T1 — Baseline, draw by draw.** Phase 0–2 of `platforms/blender-three.md`: profile the current GLB at pinned poses
+  (`tests/poses-pinned.json`), survey the source; write `tests/baseline.md` with draws per pass, the per-owner table,
+  every repeated group with its blocker, and the join plan. Tests: `mainDraws` = `frameMainDraws` at every pin.
+  Verify level: live.
+- **T2 — Tune, export, measure, point the game.** Phases 3–6: `tune` (the decided options), `export --compare`, the
+  after profile replaying the poses, `compare-profiles` into `tests/compare-pinned.md`, the paired shots, the game's
+  scene URL changed to the optimized GLB, the report. Tests: the source hash unchanged; every instanced group in
+  `export.json` → `gpuInstanced`. Acceptance: fewer draws at every pin, the same look in the paired shots, no console
+  error. Verify level: live.
+
+Add a task only for real extra work: re-making copies that differ by rotation or scale as linked duplicates in the
+source (the user's call — the source is theirs), or a game-code follow-up (LOD, fewer shadow casters).
+
+**Estimate:** small — the Blender runs take seconds; the time is in the two profile runs and the look check.
+
+
+---
+
+## Unity → Web (U1–U8)
+
+The pass is [`platforms/unity-web.md`](platforms/unity-web.md): `scripts/unity-web/BtWebOptimize.cs` (`Survey`,
+`Tune`, `Verify`, `Build`) run in the project's Editor, `scripts/qa/profile-unity.mjs` (the player in UnityTemplate),
+compared with `compare-profiles.mjs` and reported by `unity-web-report.mjs`. Use it for a Unity project shipped as its
+own Web player: "optimize the Unity WebGL build", "make Scene01 use WebGPU", "the Unity web player draws too much",
+"shrink the Unity web download". Never for a Unity project whose scenes go through the Babylon Toolkit exporter
+(that is Unity → BabylonJS, O1–O11).
+
+### What it delivers
+
+1. **One build to ship.** The working copy `<Scene>_Optimized.unity`, the `Web_Optimized` build profile (its own
+   player-setting overrides and scene list, the copy first) and the optimized player in its own folder; the source
+   scene, the default profile, Player Settings and the global scene list stay the baseline.
+2. **Measured, not guessed.** Draw calls, SetPass calls, triangles, FPS and frame times at the same seconds after
+   `OnLoadComplete`, the time to `OnLoadComplete`, and the download size by file (as served, and gzip / Brotli
+   estimates for development builds, which Unity never compresses).
+3. **WebGPU first, WebGL 2 still runs.** The optimized player reports WebGPU in a WebGPU browser and WebGL 2 with
+   `navigator.gpu` removed, both with a clean console.
+4. **The same look.** Screenshots at each measured time, before / after / fallback, side by side.
+
+### The standard decisions
+
+| # | Decision | Default | How it is proven |
+|---|---|---|---|
+| U1 | Scene changes on a working copy; the source is the baseline | `Tune` rebuilds `<Scene>_Optimized.unity` from the source every run | `tune.json` → `protectedFiles` unchanged, `sourceUnchanged: true`; `verify.json` → `problems=0` |
+| U2 | Settings changes in a separate profile only | `Web_Optimized` in `Assets/Settings/Optimized Build Profiles/` (out of the default profile's folder), a copy of the default profile with its own Player Settings | The default profile, `ProjectSettings.asset` and `EditorBuildSettings.asset` hash the same before and after |
+| U3 | Measure at fixed times after `OnLoadComplete`, development players | `--times 5,10,15 --window 3`; `debug:stats` from the web message bus | Both runs have `hasDebugStats: true` and the same `times` |
+| U4 | Repeated props that never move are batched | ≥ 4 copies of one mesh and material set with nothing moving them → Batching Static, and static batching on in the profile; moving copies get instancing in material copies | Draw calls before → after; `tune.json` lists the group |
+| U5 | WebGPU first, WebGL 2 fallback | Auto Graphics API off; WebGPU, WebGL 2 | `after-webgpu.json` → `graphicsApi: WebGPU`; `after-webgl2.json` (`--webgpu off`) → `OpenGLES3`; no console errors |
+| U6 | Build size | Managed stripping High, Strip Engine Code, IL2CPP Optimize Size, Web code optimization Disk Size, WebAssembly 2023, data caching on; exceptions kept | `download` before → after; the player still answers the bus |
+| U7 | Compression for the host | Brotli for HTTPS hosting; gzip when the host is plain HTTP (Chrome and Firefox decode Brotli only over HTTPS); development builds are uncompressed either way | `profileSettings.compression`; the report says what is served |
+| U8 | Lights, the render pipeline asset, materials and textures are reported, not changed | The pipeline asset is shared by every profile | `survey.json` lists them with their cost |
+
+**Questions worth asking:** none by default. Ask only when the host serves over plain HTTP in production (gzip
+instead of Brotli) or the game reflects over its own types (High stripping needs a `link.xml`).
+
+**Find these in the project before writing** (never ask): the source scene and the build's scene list; the default
+WebGL profile; the project's build script and static server (for the UnityToolkit test project
+`UnityToolkit/Tools/build-webgl.sh` and `serve-export.mjs`); the UnityTemplate dev-server origins the build's bus
+allows; whether a verifier or another track uses the same Unity project (one Editor at a time).
+
+### The standard task list
+
+Unity work on one project stays on one track.
+
+- **T1 — Baseline, survey, tune, verify.** Phases 0–3 of `platforms/unity-web.md`: profile the current build
+  (`tests/before.json`), `Survey`, `Tune`, `Verify`. Tests: the survey parser reads the recorded survey; the tune
+  report names neither the source nor the default profile as changed. Verify level: unit.
+- **T2 — Build, measure, compare, report.** Phases 4–6: `Build` the development player into its own folder, serve it,
+  profile on WebGPU and with WebGPU off, `compare-profiles`, `unity-web-report`, the paired shots. Acceptance: fewer
+  draw calls for the repeated group, a smaller download, WebGPU and WebGL 2 both running with a clean console, the
+  same look. Verify level: live.
+
+Add a task only for real extra work: a `link.xml` for reflection-heavy code, a release build served over HTTPS with
+Brotli, or a follow-up on the render pipeline asset (shadow distance and cascades, shared by every profile).
+
+**Estimate:** small — Tune and Verify take seconds; the optimized build a minute or two (a first IL2CPP build longer);
+the time is in the three profile runs.
+
+
+---
+
+## Unreal → WASM (R1–R8)
+
+The pass is [`platforms/unreal-wasm.md`](platforms/unreal-wasm.md): `scripts/unreal/optimize_level.py` (`survey`,
+`tune`) run in a headless Unreal Editor, `scripts/qa/profile-unreal.mjs` (the packaged game in UnrealTemplate),
+compared with `compare-profiles.mjs` and reported by `unreal-report.mjs`. It builds on the engine's
+`Engine/Platforms/Wasm/Docs/Performance.md`, `SupportMatrix.md` and `Skills/web-perf-hillclimb/` instead of repeating
+them. Use it for "optimize `/Game/Maps/Level01` for the web", "the Unreal web build draws too much", "instance the
+repeated props in this Unreal level".
+
+### What it delivers
+
+1. **One level to package.** The working copy `<Level>_Optimized` beside the source (with `_Materials/` / `_Meshes/`
+   copies when needed), packaged into its own export with the copy added on the BuildCookRun command line; the source
+   level, the other levels, `MapsToCook` and the chunk labels stay the baseline.
+2. **Measured, not guessed.** The plugin's `debug:stats` (Development builds) at the same seconds after
+   `OnLoadComplete`: draw calls from the WebGPU RHI's own counter (`-WebGPUStats=N` in the link) **and** the scene count
+   (mesh draws before the renderer merges them), primitives, the game's frame time; host frame times; time to ready; the
+   download by file as served (before and after ready).
+3. **The same look.** Screenshots at each measured time, before and after, side by side.
+
+### The standard decisions
+
+| # | Decision | Default | How it is proven |
+|---|---|---|---|
+| R1 | One level, on a working copy; the source is the baseline | `tune` rebuilds `<Level>_Optimized` every run; other levels and chunk labels untouched | `tune.json` → `sourceUnchanged`, `otherLevelsAndChunkLabelsUnchanged`, `protectedFiles` hashes |
+| R2 | Measure at fixed times after `OnLoadComplete`, Development builds with the plugin | `--times 10,15,20 --window 3`, `-WebGPUStats=60` in the link, plus a scene-count run (`--webgpu-stats 0`) | Both runs have `hasDebugStats: true`; `drawCallsSource` is `webgpu` (and `scene` for the second pair) |
+| R3 | Repeated static props become instanced | ≥ 4 plain StaticMeshActors of one mesh, material set and shadow flag, nothing moving them → one InstancedStaticMeshComponent | `tune.json` lists the group; scene draws fall; `survey` of the copy shows the instanced component |
+| R4 | Instanced materials compile for instances | Copies of the material chain with *Used with Instanced Static Meshes* in `<out>_Materials/`; the source materials untouched | The after shots show the original colours (a missing usage draws grey) |
+| R5 | Static, shadows, LODs | Movable props nothing moves → Static; props under 50 cm → no shadow; ≥ 2000-triangle meshes with one LOD → three LODs on copies | `tune.json` changes and `leftAlone`, each with its reason |
+| R6 | Package the copy separately, one level | `EXPORT_DIR=<new folder> package-wasm.sh -map=<MapsToCook levels>+<copy>`; play it with `index.html?args=<copy>` | The baseline export is unchanged; the copy loads with a clean console |
+| R7 | Project-wide settings are proposals | Renderer tier, prewarm lists, texture sets, quality presets, web-only cvars (distance fields, occlusion queries) — measured as web-perf-hillclimb arms when the owner wants them | `survey.json` → `proposals`, `webUnsupported`, `webSettings` (each existing web-only line with its comment) |
+| R8 | A read-only project is never written | Survey a copy of its project files; serve its export in place with the server's log in scratch | `find <project> -newer <marker>` prints nothing |
+
+**Questions worth asking:** none by default. Ask only when Blueprints or the level script find actors by reference that
+`--exclude` must protect (names the survey cannot see).
+
+**Find these in the project before writing** (never ask): the level and its export (Development, with the plugin); the
+packaging script and server (the test project: `UnrealToolkit/Tools/package-wasm.sh`, `serve-export.sh`); the
+UnrealTemplate dev-server origins the project's `AllowedOrigins` lists; `MapsToCook` and the chunk labels; whether
+another track uses the same Unreal project (one cook at a time).
+
+### The standard task list
+
+Unreal work on one project stays on one track (one cook at a time).
+
+- **T1 — Baseline, survey, tune.** Phases 0–3 of `platforms/unreal-wasm.md`: profile the current export (both draw
+  sources), `survey`, `tune`, `survey` the copy. Tests: the survey parser reads the recorded survey; the tune report
+  names no protected file as changed. Verify level: unit.
+- **T2 — Package, measure, compare, report.** Phases 4–6: package the copy into its own export, serve it, profile at the
+  same times, `compare-profiles`, `unreal-report`, the paired shots. Acceptance: fewer scene draws for the repeated
+  group (and RHI draws where the renderer had not already merged them), the same look, no console error.
+  Verify level: live.
+
+Add a task only for real extra work: a web-perf-hillclimb job for a proposal the owner accepted (one arm per change,
+A/A pairs), prewarm lists, or a texture-set cook for phones.
+
+**Estimate:** small — survey and tune take seconds per level; an incremental package a few minutes (a cold one about
+five); the time is in the packages and the profile runs.

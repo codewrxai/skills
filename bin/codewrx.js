@@ -9,7 +9,7 @@ const { prettyPath, resolveTargetPath } = require('../lib/paths');
 const { version } = require('../package.json');
 
 const USAGE = `
-@babylonjs-toolkit/agent ${version}
+@codewrx/desktop-agent ${version}
 
   Installs the Babylon Toolkit agent skills and Agent Persona for every
   supported AI client, on macOS, Linux and Windows, with a local copy of
@@ -17,7 +17,7 @@ const USAGE = `
   enable outbound network access in their workspace-write configuration.
 
 Usage
-  bt-agent [command] [options]
+  codewrx [command] [options]
 
 Commands
   install      Install skills + persona into every target        (default)
@@ -25,9 +25,9 @@ Commands
   uninstall    Remove what this tool installed, and nothing else
   doctor       Verify the install; prints INSTALL OK or INSTALL FAILED
   targets      List the available targets and their paths
-  bridge       Connect this computer to the App Builder (Unity/Blender); see bt-agent bridge --help
-  diskinfo     Show where your disk space is going (read-only); see bt-agent diskinfo --help
-  kill         Free ports / stop processes, or list listening ports; see bt-agent kill --help
+  bridge       Connect this computer to the App Builder (Unity/Blender); see codewrx bridge --help
+  diskinfo     Show where your disk space is going (read-only); see codewrx diskinfo --help
+  kill         Free ports / stop processes, or list listening ports; see codewrx kill --help
 
 Options
   --project            Install into the current directory instead of $HOME
@@ -45,15 +45,15 @@ Options
   -v, --version        Print the version
 
 Examples
-  npx @babylonjs-toolkit/agent install
-  bt-agent install --legacy-codex
-  bt-agent install --project
-  bt-agent doctor
-  bt-agent update
-  bt-agent diskinfo
-  bt-agent kill --port 4444
-  bt-agent kill --list
-  bt-agent bridge --install-service --pair <code from the Unity Bridge dialog>
+  npx @codewrx/desktop-agent install
+  codewrx install --legacy-codex
+  codewrx install --project
+  codewrx doctor
+  codewrx update
+  codewrx diskinfo
+  codewrx kill --port 4444
+  codewrx kill --list
+  codewrx bridge --install-service --pair <code from the Unity Bridge dialog>
 `;
 
 function parseArgs(argv) {
@@ -196,7 +196,7 @@ function printReference(report) {
       break;
     case 'unavailable':
       console.log(`${where} — not installed: ${entry.reason}`);
-      console.log('            agents will read the Agent Reference from GitHub until `bt-agent update` succeeds');
+      console.log('            agents will read the Agent Reference from GitHub until `codewrx update` succeeds');
       break;
     case 'would-install':
       console.log(`${where} — would download ${entry.source}`);
@@ -237,7 +237,7 @@ function printSelfUpdate(result) {
       console.log(`  ${prettyPath(result.root)}`);
       console.log('That path was not updated, so you likely have more than one Node/npm');
       console.log('installation. Check which one is on PATH:');
-      console.log(process.platform === 'win32' ? '  where bt-agent && npm root -g' : '  which bt-agent && npm root -g');
+      console.log(process.platform === 'win32' ? '  where codewrx && npm root -g' : '  which codewrx && npm root -g');
       break;
     case 'check-failed':
       console.log(`\nCould not check npm for a newer version: ${result.reason}`);
@@ -337,7 +337,7 @@ function main() {
   try {
     opts = parseArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(`${err.message}\n\nRun \`bt-agent --help\` for usage.`);
+    console.error(`${err.message}\n\nRun \`codewrx --help\` for usage.`);
     process.exit(2);
   }
 
@@ -384,7 +384,7 @@ function main() {
             if (code !== null) process.exit(code);
             // Could not re-exec: fall through and install with what is loaded.
             if (!opts.json) {
-              console.log('\nCould not restart the upgraded CLI — run `bt-agent install` to finish.');
+              console.log('\nCould not restart the upgraded CLI — run `codewrx install` to finish.');
             }
           }
         }
@@ -482,11 +482,11 @@ function main() {
         break;
 
       default:
-        console.error(`Unknown command: ${opts.command}\n\nRun \`bt-agent --help\` for usage.`);
+        console.error(`Unknown command: ${opts.command}\n\nRun \`codewrx --help\` for usage.`);
         process.exit(2);
     }
   } catch (err) {
-    console.error(`\nbt-agent: ${err.message}\n`);
+    console.error(`\ncodewrx: ${err.message}\n`);
     process.exit(1);
   }
 }

@@ -1,0 +1,123 @@
+{
+  "tool": "bt-optimize-unreal",
+  "command": "tune",
+  "dryRun": false,
+  "engineVersion": "5.9.0-60738873+++UE5+Release-5.9",
+  "project": {
+    "name": "TestProject",
+    "directory": "/Users/mackey/Documents/Repos/Babylon/Repositories/UnrealToolkit/TestProject"
+  },
+  "source": "/Game/Maps/Lvl_Test01",
+  "output": "/Game/Maps/Lvl_Test01_Optimized",
+  "tunedAt": "2026-12-10T04:14:05.376788+00:00",
+  "options": {
+    "instanceFrom": 4,
+    "smallPropCm": 50.0,
+    "lodFromTriangles": 2000,
+    "exclude": []
+  },
+  "sourceFile": "Content/Maps/Lvl_Test01.umap",
+  "sourceHashBefore": "e4b486d3927bf777283d59d6cd12dc9de0247f372d05122c90c76d8b430ada9c",
+  "sourceHashAfter": "e4b486d3927bf777283d59d6cd12dc9de0247f372d05122c90c76d8b430ada9c",
+  "sourceUnchanged": true,
+  "protectedFiles": [
+    {
+      "file": "Content/Chunks/PAL_Level1.uasset",
+      "sha256": "776a89033881f30bfc2819332c17c020e477d022e2eda7b7cb8f42203e874ae5",
+      "unchanged": true
+    },
+    {
+      "file": "Content/Chunks/PAL_Level2.uasset",
+      "sha256": "f91c5259b5767807baf8e571571920f4f3235ad4ecfaf057b3553806405d704e",
+      "unchanged": true
+    },
+    {
+      "file": "Content/Chunks/PAL_Level3.uasset",
+      "sha256": "5c58d69f056e6e3c02ba23369366cd0848bbfb8ac9020aa867347cfc6ae0fccd",
+      "unchanged": true
+    },
+    {
+      "file": "Content/Maps/Lvl_Test01.umap",
+      "sha256": "e4b486d3927bf777283d59d6cd12dc9de0247f372d05122c90c76d8b430ada9c",
+      "unchanged": true
+    },
+    {
+      "file": "Content/Maps/Lvl_Test02.umap",
+      "sha256": "a541771eaabd35a49d43d96b89f5f6cc98d2e669ca59db6fd454c255b843bcf5",
+      "unchanged": true
+    },
+    {
+      "file": "Content/Maps/Lvl_Test03.umap",
+      "sha256": "fa37043d48ca6ef418ed1834ba043ec5ba0453a598cfa04973595fdb7c3b16e0",
+      "unchanged": true
+    }
+  ],
+  "otherLevelsAndChunkLabelsUnchanged": true,
+  "changes": [
+    {
+      "kind": "instance",
+      "target": "/Engine/BasicShapes/Cube",
+      "objects": 225,
+      "instances": 225,
+      "materials": [
+        "/Game/Levels/Level01/MI_Level01_Prop"
+      ],
+      "castShadow": true,
+      "change": "225 StaticMeshActors -> 1 InstancedStaticMeshComponent (Static)",
+      "why": "Separate actors cost one draw each in every pass; one instanced component draws all copies in one draw per section per pass"
+    },
+    {
+      "kind": "material",
+      "target": "materials of the instanced groups",
+      "objects": 2,
+      "copies": {
+        "/Game/Materials/M_TestColor": "/Game/Maps/Lvl_Test01_Optimized_Materials/M_TestColor",
+        "/Game/Levels/Level01/MI_Level01_Prop": "/Game/Maps/Lvl_Test01_Optimized_Materials/MI_Level01_Prop"
+      },
+      "change": "copies in /Game/Maps/Lvl_Test01_Optimized_Materials whose base material has Used with Instanced Static Meshes",
+      "why": "A material compiles instanced shaders only with that usage; without it the cooked game draws the instances with the default material. Copies keep the source materials unchanged for every other level"
+    }
+  ],
+  "leftAlone": [
+    {
+      "target": "/Engine/BasicShapes/Plane",
+      "why": "2 triangles, below --lod-from 2000: LODs would save nothing"
+    },
+    {
+      "target": "/Engine/BasicShapes/Cube",
+      "why": "48 triangles, below --lod-from 2000: LODs would save nothing"
+    },
+    {
+      "target": "shadow casters",
+      "why": "no shadow-casting prop is smaller than 50.0 cm"
+    }
+  ],
+  "proposals": [
+    {
+      "setting": "Renderer tier",
+      "proposal": "Measure forward and deferred separately (?tier=forward|deferred); keep bTargetMobileDeferredTier only if desktop players benefit",
+      "why": "Deferred costs more GPU time per frame (multi-pass on WebGPU); phones always run forward (Performance.md)"
+    },
+    {
+      "setting": "Pipeline prewarm lists",
+      "proposal": "Record -WebGPUPipelineRecord runs and merge them with pipeline_list.py into Build/Wasm/PipelinePrewarm",
+      "why": "Browsers compile every shader at run time; without a list, draws are skipped after READY and compute pipelines stall (Performance.md)"
+    },
+    {
+      "setting": "Texture sets",
+      "proposal": "Cook an ASTC set (-cookflavor=ASTC) only if phones are a target",
+      "why": "Phones need ASTC; desktop stays on BC (SupportMatrix.md, web-texture-sets skill)"
+    },
+    {
+      "setting": "Device profiles / quality preset",
+      "proposal": "Pin -WebQualityPreset per tier in every measurement and pick the shipped default from measured arms",
+      "why": "Harness runs default to Epic; players get a preset from the page's GPU check (web-perf-hillclimb)"
+    },
+    {
+      "setting": "r.GenerateMeshDistanceFields=False in Platforms/Wasm/Config/WasmEngine.ini",
+      "proposal": "Turn distance fields off for the web build only",
+      "why": "Distance fields feed Lumen and distance-field shadows, which the mobile tiers do not use: they add cook size"
+    }
+  ],
+  "mapsToCook": "Package the copy with BuildCookRun -map=<every MapsToCook level>+/Game/Maps/Lvl_Test01_Optimized (the project's MapsToCook and chunk labels stay as they are; the copy lands in chunk 0) and open it with index.html?args=/Game/Maps/Lvl_Test01_Optimized"
+}

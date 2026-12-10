@@ -12,7 +12,7 @@ const {
   deleteBridgeConfig,
 } = require('../lib/bridge/config');
 
-/** A scratch HOME (and USERPROFILE, for Windows) so nothing touches the real ~/.babylon-toolkit. */
+/** A scratch HOME (and USERPROFILE, for Windows) so nothing touches the real ~/.codewrx. */
 function scratch(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-bridge-config-'));
   const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
@@ -32,7 +32,7 @@ const CFG = { server: 'https://builder.example', deviceId: 'dev_1', token: 'btkb
 
 test('writes and reads back the credential', (t) => {
   const dir = scratch(t);
-  assert.equal(bridgeConfigPath(), path.join(dir, '.babylon-toolkit', 'bridge.json'));
+  assert.equal(bridgeConfigPath(), path.join(dir, '.codewrx', 'bridge.json'));
   assert.equal(readBridgeConfig(), null);
   writeBridgeConfig(CFG);
   assert.deepEqual(readBridgeConfig(), CFG);
@@ -136,7 +136,7 @@ test('restorableCurrentProject: restored only when it still exists as a project 
 
 test('saveCurrentProject writes currentProject into the settings file and keeps every other setting', (t) => {
   const home = scratch(t);
-  const file = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const file = path.join(home, '.codewrx', 'bridge.json');
   writeAll({ servers: [{ server: 'https://a', deviceId: 'd', token: 't' }], projects: ['/u/Games'], unity: [], noScripts: true }, file);
   saveCurrentProject('/u/Games/Kart', file);
   const after = readAll(file);

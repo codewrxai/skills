@@ -85,7 +85,7 @@ function relayLines(stream, destination, showEverything) {
 async function main() {
     const { blenderPath, verbose, whichBlender, pipelineArguments } = parseLauncherArguments(process.argv.slice(2));
     if (!existsSync(BLENDER_LAUNCH_MODULE)) {
-        process.stderr.write(`bt-unwrap: needs the bt-blender skill installed beside it (expected ${BLENDER_LAUNCH_MODULE}) — reinstall the skills with bt-agent\n`);
+        process.stderr.write(`bt-unwrap: needs the bt-blender skill installed beside it (expected ${BLENDER_LAUNCH_MODULE}) — reinstall the skills with codewrx\n`);
         return 1;
     }
     const { blenderEnvironment, findBlender } = await import(pathToFileURL(BLENDER_LAUNCH_MODULE).href);

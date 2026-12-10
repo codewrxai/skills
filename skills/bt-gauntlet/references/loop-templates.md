@@ -15,8 +15,9 @@ level of <CONCRETE REFERENCE OR MEASURABLE BENCHMARK>.
 DELIVERABLE KIND: <web-game | unity>
 Follow the matching pipeline reference for how to build and how to verify.
 
-Build it with BabylonJS and the Babylon Toolkit (NOT Three.js), following the
-Babylon Toolkit Agent Reference conventions already loaded in this session.
+Build it on the project's game platform as the Agent Reference detects it (BabylonJS
+with the Babylon Toolkit by default), never switching the project to another game
+platform, following the Agent Reference conventions already loaded in this session.
 
 This gauntlet job is named <NAME>; all of its loop state lives in
 .agents/gauntlet/<NAME>/ and never anywhere else.
@@ -98,8 +99,8 @@ DELIVERABLE KIND
 pipeline reference.
 
 ENGINE
-BabylonJS + Babylon Toolkit (NOT Three.js), per the Babylon Toolkit Agent
-Reference conventions already loaded in this session.
+The project's game platform (BabylonJS + Babylon Toolkit by default; never switch
+platforms), per the Agent Reference conventions already loaded in this session.
 
 INPUTS AND STATE
 This gauntlet job is named <NAME>; all of its loop state lives in

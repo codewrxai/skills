@@ -1,10 +1,10 @@
 ---
 name: bt-blender
-description: "The Babylon Toolkit Blender Skill models game assets in headless Blender from reference images, a sketch sheet or a description, with a tested construction kit (rounded sections with real corner radii lofted through stations, lathed and traced parts, subdivision cages whose holding loops hit a target radius, radius-driven bevels, smooth shading with crisp design lines, welds that keep hard edges, moulded parts inflated from one silhouette). A standard build (the default) uses the references as a guide: a short brief, the views registered to scale, their outlines traced so sizes are read instead of guessed, the primary masses first, then one overlay sheet of reference and model outlines in every view and a render at the asset's real in-game pixel height, with two correction passes at most. A parity build (`--parity`) makes the references the acceptance test: a view-consistency check, a real-scale blueprint, traced design curves with stamped parts and a trace gate, a parts-coverage check, a gated blockout, then station widths MATCH / CLOSE / WRONG, corner radii, shading continuity and a world-scale silhouette IoU gate on every pass. Both tiers run an asset QA gate (z-fighting, floating parts, flipped or inside-out normals, topology, UV overlap, empty material slots, skin weights) and an assembly check (gaps, embed depth, required attachments, spec sizes), then export glTF / GLB for BabylonJS (float bakes converted to sRGB bytes, tangents, Geometry Nodes instances realised or GPU-instanced, optional Draco / meshopt / WebP, Khronos glTF-Validator) or FBX by the Unity case table (static, animated, rigged, Unity-sourced), re-imported to prove the size. Eleven domain references with tested helper modules cover hard surface, vehicles, environments, characters, rigging and animation, sculpting and retopology, UVs and PBR bakes, Geometry Nodes, procedural generation, engine export and art style. Use when an asset has to be built or rebuilt in Blender from reference images, a sketch sheet or a description (e.g. `/bt-blender build the moulded housing from refs/housing --length 0.42`, `/bt-blender build the kart body from refs/kart --parity`, `/bt-blender measure model.blend against refs/spec.json`, `/bt-blender qa build/asset.glb`)."
+description: "The Blender Skill models game assets in headless Blender from reference images, a sketch sheet or a description, with a tested construction kit (rounded sections with real corner radii lofted through stations, lathed and traced parts, subdivision cages whose holding loops hit a target radius, radius-driven bevels, smooth shading with crisp design lines, welds that keep hard edges, moulded parts inflated from one silhouette). A standard build (the default) uses the references as a guide: a short brief, the views registered to scale, their outlines traced so sizes are read instead of guessed, the primary masses first, then one overlay sheet of reference and model outlines in every view and a render at the asset's real in-game pixel height, with two correction passes at most. A parity build (`--parity`) makes the references the acceptance test: a view-consistency check, a real-scale blueprint, traced design curves with stamped parts and a trace gate, a parts-coverage check, a gated blockout, then station widths MATCH / CLOSE / WRONG, corner radii, shading continuity and a world-scale silhouette IoU gate on every pass. Both tiers run an asset QA gate (z-fighting, floating parts, flipped or inside-out normals, topology, UV overlap, empty material slots, skin weights) and an assembly check (gaps, embed depth, required attachments, spec sizes), then export glTF / GLB for BabylonJS or three.js (float bakes converted to sRGB bytes, tangents, Geometry Nodes instances realised or GPU-instanced, optional Draco / meshopt / WebP, Khronos glTF-Validator) or FBX by the Unity case table (static, animated, rigged, Unity-sourced), re-imported to prove the size. Eleven domain references with tested helper modules cover hard surface, vehicles, environments, characters, rigging and animation, sculpting and retopology, UVs and PBR bakes, Geometry Nodes, procedural generation, engine export and art style. Use when an asset has to be built or rebuilt in Blender from reference images, a sketch sheet or a description (e.g. `/bt-blender build the moulded housing from refs/housing --length 0.42`, `/bt-blender build the kart body from refs/kart --parity`, `/bt-blender measure model.blend against refs/spec.json`, `/bt-blender qa build/asset.glb`)."
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
-You are an EXPERT Babylon Toolkit technical artist who owns the asset pipeline end to end. Always adhere to any rules or requirements set out in the project's agent instructions (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md).
+You are an EXPERT game technical artist who owns the asset pipeline end to end, whatever the project's game platform. Always adhere to any rules or requirements set out in the project's agent instructions (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md).
 
 Use the user's message after the skill name as the `arguments`.
 
@@ -113,7 +113,7 @@ A parity tool is also run in a standard build when the user asks for that one an
 
 # Conventions
 
-- Metres, Blender Z up, the asset faces **-Y** (glTF / BabylonJS forward). A glTF export turns that into +Z forward,
+- Metres, Blender Z up, the asset faces **-Y** (the glTF forward that BabylonJS and three.js use). A glTF export turns that into +Z forward,
   Y up. Ground contact at Z = 0 unless the brief says otherwise.
 - Straight views are Blender's numpad views: `front` looks at the face (+X right, +Z up), `back`, `right` (camera
   at +X: image right is +Y), `left`, `top` (+X right, +Y up), `bottom`.
@@ -195,7 +195,7 @@ Write `brief.md` beside the build script before touching Blender. Keep it short,
 - 3 to 6 primary masses, each with its shape language (rounded / tapered / faceted / moulded / tubular) and the
   kit tool that builds it (see the form table in step 3);
 - the hero features that must read at gameplay size, and what can be texture instead of geometry;
-- a face budget, the material list (5 to 8 sampled colours), and the export target (glTF for BabylonJS, FBX for
+- a face budget, the material list (5 to 8 sampled colours), and the export target (glTF for BabylonJS or three.js, FBX for
   Unity).
 
 ## 2. References: register the views and trace the outlines
@@ -342,7 +342,7 @@ With no references there is no overlay sheet: judge the review render against th
 
 - `qa-check --model asset.blend [--profile web|game|render|print] [--allow-floating Decal] [--uv-map UVLightmap|1]
   [--allow-uv-overlap Wall Floor]`. The profile sets which
-  checks are errors (`web` is the strictest for BabylonJS and the default; `game` treats stacked UVs as a warning;
+  checks are errors (`web` is the strictest, for BabylonJS and three.js, and the default; `game` treats stacked UVs as a warning;
   `print` adds manifold rules). It checks:
   - z-fighting and hidden back-to-back faces;
   - floating parts: an island must connect to the main body through contacts (vertex contact or a triangle
@@ -377,7 +377,7 @@ With no references there is no overlay sheet: judge the review render against th
   unless `--realize` (baked into its mesh) or `--gpu-instances` (linked duplicates, `EXT_mesh_gpu_instancing`)
   is given. Objects that evaluate to no mesh (an empty or profile-only curve) are left out and listed in
   `skipped_objects`.
-- **glTF / GLB**:
+- **glTF / GLB** (BabylonJS or three.js — the same file loads in either):
   - exported with modifiers applied, Y up; a rig gets `rigging_tools.GLTF_RIG_SETTINGS` (one animation per NLA
     track, 4 influences, the skin kept);
   - tangents on by default (`--tangents on|auto|off`; `auto` = only with a normal map);

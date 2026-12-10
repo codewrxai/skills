@@ -23,9 +23,9 @@ jobs:
       # Smoke-test the CLI against a throwaway HOME before publishing.
       - name: Verify installer
         run: |
-          node bin/bt-agent.js --version
-          node bin/bt-agent.js targets
-          HOME="$(mktemp -d)" node bin/bt-agent.js install
+          node bin/codewrx.js --version
+          node bin/codewrx.js targets
+          HOME="$(mktemp -d)" node bin/codewrx.js install
         env:
           npm_config_global: ''
 

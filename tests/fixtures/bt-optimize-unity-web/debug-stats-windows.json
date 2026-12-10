@@ -1,0 +1,23 @@
+{
+  "meta": { "scene": "Scene01_Optimized", "build": "http://localhost:8961/index.html", "webgpuInBrowser": true },
+  "load": { "firstProgressMs": 469, "bridgeReadyMs": 1469, "onLoadCompleteMs": 3582 },
+  "download": { "folder": "Export-Optimized", "totalBytes": 66366523, "files": [{ "path": "Build/Export-Optimized.wasm", "bytes": 54036845 }] },
+  "windows": [
+    {
+      "atSeconds": 5,
+      "frameDeltasMs": [16.6, 16.7, 16.7, 16.8, 16.7, 33.4, 16.6],
+      "stats": [
+        { "frameTimeMilliseconds": 16.9, "mainThreadMilliseconds": 16.5, "drawCalls": 35, "batches": 0, "setPassCalls": 4, "triangles": 5803, "graphicsApi": "WebGPU" },
+        { "frameTimeMilliseconds": 17.0, "mainThreadMilliseconds": 16.7, "drawCalls": 35, "batches": 0, "setPassCalls": 4, "triangles": 5803, "graphicsApi": "WebGPU" },
+        { "frameTimeMilliseconds": 17.2, "mainThreadMilliseconds": 16.6, "drawCalls": 36, "batches": 0, "setPassCalls": 4, "triangles": 5803, "graphicsApi": "WebGPU" }
+      ]
+    },
+    {
+      "atSeconds": 10,
+      "frameDeltasMs": [16.7, 16.7, 16.6, 16.7],
+      "stats": [
+        { "frameTimeMilliseconds": 16.8, "mainThreadMilliseconds": 16.4, "drawCalls": 35, "batches": 0, "setPassCalls": 4, "triangles": 5803, "graphicsApi": "WebGPU" }
+      ]
+    }
+  ]
+}

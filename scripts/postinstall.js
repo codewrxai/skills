@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Convenience auto-install for `npm install -g @babylonjs-toolkit/agent`.
+ * Convenience auto-install for `npm install -g @codewrx/desktop-agent`.
  *
  * Two rules:
  *  1. Only run for a global install. If this package is ever pulled in as a
@@ -10,7 +10,7 @@
  *     it prints guidance and exits 0.
  *
  * npm's --ignore-scripts, pnpm, and some corporate configs skip this hook
- * entirely, which is why `bt-agent install` is the documented, guaranteed path.
+ * entirely, which is why `codewrx install` is the documented, guaranteed path.
  */
 
 function isGlobalInstall() {
@@ -20,7 +20,7 @@ function isGlobalInstall() {
 
 function main() {
   if (!isGlobalInstall()) {
-    console.log('\n@babylonjs-toolkit/agent installed locally — run `npx bt-agent install` to set up your skills.\n');
+    console.log('\n@codewrx/desktop-agent installed locally — run `npx codewrx install` to set up your skills.\n');
     return;
   }
 
@@ -39,19 +39,19 @@ function main() {
     const ref = report.reference;
     console.log(ref.status === 'installed' || ref.status === 'kept'
       ? `  reference ${ref.dir} — ${ref.status === 'kept' ? 'kept the existing copy' : `${ref.files} files`}`
-      : `  reference not installed (${ref.reason}) — agents read it from GitHub; run \`bt-agent update\` later`);
+      : `  reference not installed (${ref.reason}) — agents read it from GitHub; run \`codewrx update\` later`);
   }
 
-  console.log(check.ok ? '\nINSTALL OK' : '\nINSTALL INCOMPLETE — run `bt-agent doctor` for details');
+  console.log(check.ok ? '\nINSTALL OK' : '\nINSTALL INCOMPLETE — run `codewrx doctor` for details');
   console.log('\nRestart your agent session so the skills, persona and Codex configuration are picked up.\n');
 }
 
 try {
   main();
 } catch (err) {
-  console.log('\n@babylonjs-toolkit/agent: automatic setup did not complete.');
+  console.log('\n@codewrx/desktop-agent: automatic setup did not complete.');
   console.log(`  reason: ${err && err.message ? err.message : err}`);
-  console.log('  run `bt-agent install` to finish setting up.\n');
+  console.log('  run `codewrx install` to finish setting up.\n');
 }
 
 process.exit(0);

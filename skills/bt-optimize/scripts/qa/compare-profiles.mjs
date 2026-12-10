@@ -1,6 +1,8 @@
 /**
  * bt-optimize report table: compares profile-browser.mjs runs of the same views (pinned with --poses, or timeline
- * runs with the same --times) and prints a Markdown table — FPS, frame times, draws per pass, active meshes.
+ * runs with the same --times) and prints a Markdown table — FPS, frame times, draws per pass, active meshes; for
+ * profile-unity.mjs runs also draw calls, batches, SetPass calls, the graphics API, load time and download size; for
+ * profile-unreal.mjs runs the game's frame time, draw calls, primitives, load time and download.
  *
  * Usage:
  *   node compare-profiles.mjs --label Original,Optimized before-pinned.json after-pinned.json [more.json …]
@@ -124,6 +126,79 @@ function appendDrawOwners(lines, runs, name) {
     }
 }
 
+/**
+ * Formats a byte count as megabytes.
+ * @param {number|null|undefined} bytes - The byte count.
+ * @returns {number|null} Megabytes, or null.
+ */
+function megabytes(bytes) {
+    return bytes == null ? null : bytes / (1024 * 1024);
+}
+
+/**
+ * Appends the Unity Web player rows when the runs come from profile-unity.mjs: draw calls, batches, SetPass calls,
+ * triangles and the graphics API at each time, then the time to OnLoadComplete and the download size. Runs from the
+ * other profilers have none of these fields and print nothing here.
+ * @param {string[]} lines - The report lines to append to.
+ * @param {object[]} runs - The parsed profile runs, in label order.
+ * @param {(index: number) => string} name - The label of run `index`.
+ */
+function appendUnityPlayer(lines, runs, name) {
+    const first = runs[0], last = runs[runs.length - 1];
+    if (first.tool !== "profile-unity" || last.tool !== "profile-unity") return;
+    lines.push("");
+    lines.push(`| Time after OnLoadComplete | Draw calls | Batches | SetPass calls | Triangles | Graphics API |`);
+    lines.push(`|---|---|---|---|---|---|`);
+    for (const sample of first.samples) {
+        const other = last.samples.find((candidate) => candidate.atSeconds === sample.atSeconds);
+        if (!other) continue;
+        lines.push(`| ${sample.atSeconds} s | ${change(sample.drawCalls, other.drawCalls)} | ${change(sample.batches, other.batches)} | ${change(sample.setPassCalls, other.setPassCalls)} | ${change(sample.triangles, other.triangles)} | ${sample.graphicsApi ?? "—"} → **${other.graphicsApi ?? "—"}** |`);
+    }
+    lines.push("");
+    lines.push(`| | ${runs.map((_, index) => name(index)).join(" | ")} |`);
+    lines.push(`|---|${runs.map(() => "---").join("|")}|`);
+    lines.push(`| Time to OnLoadComplete (ms) | ${runs.map((run) => run.load?.onLoadCompleteMs ?? "—").join(" | ")} |`);
+    lines.push(`| Download, as served (MB) | ${runs.map((run) => megabytes(run.download?.totalBytes)?.toFixed(1) ?? "—").join(" | ")} |`);
+    lines.push(`| Download, gzip estimate (MB) | ${runs.map((run) => megabytes(run.download?.gzipBytes)?.toFixed(1) ?? "—").join(" | ")} |`);
+    lines.push(`| Download, Brotli estimate (MB) | ${runs.map((run) => megabytes(run.download?.brotliBytes)?.toFixed(1) ?? "—").join(" | ")} |`);
+    lines.push(`| Graphics API | ${runs.map((run) => run.graphicsApi ?? "—").join(" | ")} |`);
+    lines.push("");
+    lines.push("A counter the Web player does not provide reads 0 (Unity reports no batch count on the web).");
+}
+
+/**
+ * Appends the Unreal Engine web game rows when the runs come from profile-unreal.mjs: the game's frame time, draw calls
+ * and primitives from the plugin's debug:stats at each time (with where each count comes from), then the time to
+ * OnLoadComplete (or the page's ue-ready for an export without the plugin) and the download, as the export server sent it
+ * (start-up and after ready) and as the export folder stores it. Runs from the other profilers print nothing here.
+ * @param {string[]} lines - The report lines to append to.
+ * @param {object[]} runs - The parsed profile runs, in label order.
+ * @param {(index: number) => string} name - The label of run `index`.
+ */
+function appendUnrealGame(lines, runs, name) {
+    const first = runs[0], last = runs[runs.length - 1];
+    if (first.tool !== "profile-unreal" || last.tool !== "profile-unreal") return;
+    lines.push("");
+    lines.push(`| Time after ready | Game frame ms | Draw calls | Primitives | Draw-call source |`);
+    lines.push(`|---|---|---|---|---|`);
+    for (const sample of first.samples) {
+        const other = last.samples.find((candidate) => candidate.atSeconds === sample.atSeconds);
+        if (!other) continue;
+        lines.push(`| ${sample.atSeconds} s | ${change(sample.frameTimeMs, other.frameTimeMs, 1)} | ${change(sample.drawCalls, other.drawCalls)} | ${change(sample.primitivesDrawn, other.primitivesDrawn)} | ${sample.drawCallsSource ?? "—"} → ${other.drawCallsSource ?? "—"} |`);
+    }
+    const served = (run, key) => megabytes(run.download?.served?.[key])?.toFixed(1) ?? "—";
+    lines.push("");
+    lines.push(`| | ${runs.map((_, index) => name(index)).join(" | ")} |`);
+    lines.push(`|---|${runs.map(() => "---").join("|")}|`);
+    lines.push(`| Time to OnLoadComplete (ms) | ${runs.map((run) => run.load?.onLoadCompleteMs ?? "—").join(" | ")} |`);
+    lines.push(`| Time to the page's ue-ready (ms) | ${runs.map((run) => run.load?.pageReadyMs ?? "—").join(" | ")} |`);
+    lines.push(`| Download sent during the run (MB) | ${runs.map((run) => served(run, "totalBytes")).join(" | ")} |`);
+    lines.push(`| — before ready / after ready (MB) | ${runs.map((run) => `${served(run, "startupBytes")} / ${served(run, "afterReadyBytes")}`).join(" | ")} |`);
+    lines.push(`| Export folder as served, .br preferred (MB) | ${runs.map((run) => megabytes(run.download?.folder?.totalBytes)?.toFixed(1) ?? "—").join(" | ")} |`);
+    lines.push("");
+    lines.push("Draw-call source: webgpu = the WebGPU RHI's own count (every pass); scene = mesh sections of the rendered static meshes (main pass, before the renderer merges identical draws).");
+}
+
 /** Entry point. */
 function main() {
     const { flags, files } = parseArguments(process.argv.slice(2));
@@ -169,6 +244,8 @@ function main() {
         lines.push("");
         lines.push("Timeline rows are moments after load; a lighter scene loads sooner, so its tour can be ahead — compare pinned views for like-for-like numbers.");
     }
+    appendUnityPlayer(lines, runs, name);
+    appendUnrealGame(lines, runs, name);
     process.stdout.write(lines.join("\n") + "\n");
 }
 

@@ -64,11 +64,11 @@ test('macOS: writes the exact launchd plist, copies the package, and boots it ou
   const r = await service.installService(deps);
 
   const plist = path.join(home, 'Library', 'LaunchAgents', 'com.babylontoolkit.bridge.plist');
-  const svc = path.join(home, '.babylon-toolkit', 'service');
-  const log = path.join(home, '.babylon-toolkit', 'bridge.log');
+  const svc = path.join(home, '.codewrx', 'service');
+  const log = path.join(home, '.codewrx', 'bridge.log');
   assert.equal(r.registration, plist);
   assert.equal(r.serviceDir, svc);
-  assert.deepEqual(r.argv, ['/usr/local/bin/node', path.join(svc, 'bin', 'bt-agent.js'), 'bridge', '--service']);
+  assert.deepEqual(r.argv, ['/usr/local/bin/node', path.join(svc, 'bin', 'codewrx.js'), 'bridge', '--service']);
   assert.equal(
     fs.readFileSync(plist, 'utf8'),
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -80,7 +80,7 @@ test('macOS: writes the exact launchd plist, copies the package, and boots it ou
   <key>ProgramArguments</key>
   <array>
     <string>/usr/local/bin/node</string>
-    <string>${svc}/bin/bt-agent.js</string>
+    <string>${svc}/bin/codewrx.js</string>
     <string>bridge</string>
     <string>--service</string>
   </array>
@@ -117,7 +117,7 @@ test('macOS: writes the exact launchd plist, copies the package, and boots it ou
   assert.ok(fs.existsSync(path.join(svc, 'lib', 'bridge', 'cli.js')));
 });
 
-test('the copied package is self-sufficient: `bridge --help` runs from ~/.babylon-toolkit/service', async (t) => {
+test('the copied package is self-sufficient: `bridge --help` runs from ~/.codewrx/service', async (t) => {
   const home = scratchHome(t);
   const { deps } = fakeHost(home, 'darwin');
   const r = await service.installService(deps);
@@ -147,12 +147,12 @@ test('re-installing replaces the service copy atomically (no temp or old folder 
   const home = scratchHome(t);
   const { deps } = fakeHost(home, 'darwin');
   await service.installService(deps);
-  const svc = path.join(home, '.babylon-toolkit', 'service');
+  const svc = path.join(home, '.codewrx', 'service');
   fs.writeFileSync(path.join(svc, 'stale.txt'), 'old');
   await service.installService(deps);
   assert.equal(fs.existsSync(path.join(svc, 'stale.txt')), false);
   assert.deepEqual(
-    fs.readdirSync(path.join(home, '.babylon-toolkit')).filter((n) => n.startsWith('service')),
+    fs.readdirSync(path.join(home, '.codewrx')).filter((n) => n.startsWith('service')),
     ['service']
   );
 });
@@ -162,7 +162,7 @@ test('Linux: writes the exact systemd user unit, reloads and enables --now; a re
   const { deps, execs } = fakeHost(home, 'linux');
   const r = await service.installService(deps);
   const unit = path.join(home, '.config', 'systemd', 'user', 'babylon-toolkit-bridge.service');
-  const svc = path.join(home, '.babylon-toolkit', 'service');
+  const svc = path.join(home, '.codewrx', 'service');
   assert.equal(r.registration, unit);
   assert.equal(
     fs.readFileSync(unit, 'utf8'),
@@ -171,7 +171,7 @@ Description=Babylon Toolkit Unity Bridge
 After=network-online.target
 
 [Service]
-ExecStart="/usr/local/bin/node" "${svc}/bin/bt-agent.js" "bridge" "--service"
+ExecStart="/usr/local/bin/node" "${svc}/bin/codewrx.js" "bridge" "--service"
 Restart=on-failure
 RestartSec=30
 Environment="PATH=/usr/local/bin:/usr/bin:/bin"
@@ -206,12 +206,12 @@ test('Windows: writes the hidden Startup-folder script and starts the helper now
   const r = await service.installService(deps);
   const vbs = path.join(home, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'babylon-toolkit-bridge.vbs');
   assert.equal(r.registration, vbs);
-  const script = path.join(home, '.babylon-toolkit', 'service', 'bin', 'bt-agent.js');
+  const script = path.join(home, '.codewrx', 'service', 'bin', 'codewrx.js');
   assert.equal(
     fs.readFileSync(vbs, 'utf8'),
     [
       "' Babylon Toolkit Unity Bridge - starts the Desktop Agent helper when you log in.",
-      "' Remove it with: bt-agent bridge --uninstall-service",
+      "' Remove it with: codewrx bridge --uninstall-service",
       'Set shell = CreateObject("WScript.Shell")',
       `shell.Run """C:\\Program Files\\nodejs\\node.exe"" ""${script}"" ""bridge"" ""--service""", 0, False`,
       '',
@@ -229,18 +229,18 @@ test('Windows: writes the hidden Startup-folder script and starts the helper now
 test('Windows: a re-install stops the helper the previous one started (its recorded pid)', async (t) => {
   const home = scratchHome(t);
   const { deps, kills } = fakeHost(home, 'win32');
-  fs.mkdirSync(path.join(home, '.babylon-toolkit'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.babylon-toolkit', 'bridge.pid'), '4242');
+  fs.mkdirSync(path.join(home, '.codewrx'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.codewrx', 'bridge.pid'), '4242');
   await service.installService(deps);
   assert.deepEqual(kills, [[4242, undefined]]);
-  assert.equal(fs.existsSync(path.join(home, '.babylon-toolkit', 'bridge.pid')), false);
+  assert.equal(fs.existsSync(path.join(home, '.codewrx', 'bridge.pid')), false);
 });
 
 for (const platform of ['darwin', 'linux', 'win32']) {
   test(`${platform}: uninstall stops and unregisters the service and deletes its copy — the credential stays`, async (t) => {
     const home = scratchHome(t);
     const { deps, execs } = fakeHost(home, platform);
-    const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+    const settingsFile = path.join(home, '.codewrx', 'bridge.json');
     writeSettings({ servers: [{ server: 'https://b', deviceId: 'd', token: 't' }], projects: [], unity: [], noScripts: false }, settingsFile);
     const r = await service.installService(deps);
     execs.length = 0;
@@ -319,7 +319,7 @@ test('--install-service --pair: claims the code, writes the settings, installs t
   const projects = path.join(home, 'Unity Projects');
   fs.mkdirSync(projects);
   const game = makeUnityFolder(projects, 'Game');
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const host = fakeHost(home, 'darwin');
   const posts = [];
   const { lines, logger } = capture();
@@ -353,13 +353,13 @@ test('--install-service --pair: claims the code, writes the settings, installs t
   });
   if (process.platform !== 'win32') assert.equal(fs.statSync(settingsFile).mode & 0o777, 0o600);
   assert.ok(fs.existsSync(path.join(home, 'Library', 'LaunchAgents', 'com.babylontoolkit.bridge.plist')));
-  assert.ok(lines.includes('info Unity Bridge will start automatically when you log in. Remove it with: bt-agent bridge --uninstall-service'));
+  assert.ok(lines.includes('info Unity Bridge will start automatically when you log in. Remove it with: codewrx bridge --uninstall-service'));
   assert.ok(lines.some((l) => l.startsWith('info Log: ')));
 });
 
 test('--install-service with a rejected code installs nothing (exit 1) and says why', async (t) => {
   const home = scratchHome(t);
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const host = fakeHost(home, 'darwin');
   const { lines, logger } = capture();
   const msg = 'That install code is not valid or has expired. Copy a fresh command from the Unity Bridge dialog.';
@@ -396,7 +396,7 @@ const PLIST = (home) => path.join(home, 'Library', 'LaunchAgents', 'com.babylont
 test('D59: --install-service with no --projects and nothing stored refuses — nothing claimed, nothing installed', async (t) => {
   const home = scratchHome(t);
   makeUnityFolder(home, 'Game'); // even inside a folder of Unity projects, the cwd is never guessed
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const host = fakeHost(home, 'darwin');
   const posts = [];
   const { lines, logger } = capture();
@@ -420,7 +420,7 @@ test('D59: --install-service with no --projects and nothing stored refuses — n
 
 test('D59: a --projects folder that does not exist is created and reported, then stored', async (t) => {
   const home = scratchHome(t);
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const target = path.join(home, 'Unity Projects', 'Nested');
   const host = fakeHost(home, 'darwin');
   const posts = [];
@@ -444,7 +444,7 @@ test('D59: a --projects folder that does not exist is created and reported, then
 test('D59: a relative --projects is resolved against the cwd; an existing folder is not reported as created', async (t) => {
   const home = scratchHome(t);
   fs.mkdirSync(path.join(home, 'Games'));
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const { lines, logger } = capture();
   const code = await runBridgeCli(['--install-service', '--pair', 'K7QM-2XWD', '--projects', 'Games'], {
     env: {},
@@ -463,7 +463,7 @@ test('D59: a --projects path that is a FILE is refused, naming it — nothing cl
   const home = scratchHome(t);
   const file = path.join(home, 'not-a-folder.txt');
   fs.writeFileSync(file, 'x');
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const host = fakeHost(home, 'darwin');
   const posts = [];
   const { lines, logger } = capture();
@@ -488,7 +488,7 @@ test('D59 control: a reinstall without --projects keeps the stored folders (and 
   const stored = path.join(home, 'Stored Projects');
   fs.mkdirSync(stored);
   const extra = makeUnityFolder(home, 'Extra');
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   writeSettings(
     { servers: [{ server: 'https://app.babylontoolkit.com', deviceId: 'd1', token: 't1' }], projects: [stored], unity: [extra], noScripts: false },
     settingsFile
@@ -513,7 +513,7 @@ test('D59 control: a reinstall without --projects keeps the stored folders (and 
 
 test('D59 control: a foreground run without --install-service keeps the cwd default', async (t) => {
   const home = scratchHome(t);
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   writeSettings({ servers: [{ server: 'https://app.babylontoolkit.com', deviceId: 'd1', token: 't1' }], projects: [], unity: [], noScripts: false }, settingsFile);
   const calls = [];
   const controller = new AbortController();
@@ -559,7 +559,7 @@ test('a plain run with no stored pairing and no --pair: the "Not paired" line, e
 
 test('--service: every App Builder revoked → each loop stops, credentials removed, exit 0 (launchd will not restart)', async (t) => {
   const home = scratchHome(t);
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   writeSettings(
     {
       servers: [
@@ -615,7 +615,7 @@ test('--service with nothing paired exits 0 at once', async (t) => {
 
 test('--uninstall-service keeps the pairing; logout (all) removes every credential and the settings file', async (t) => {
   const home = scratchHome(t);
-  const settingsFile = path.join(home, '.babylon-toolkit', 'bridge.json');
+  const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const host = fakeHost(home, 'darwin');
   writeSettings(
     { servers: [{ server: 'https://a.example', deviceId: 'da', token: 'ta' }, { server: 'http://localhost:5173', deviceId: 'dl', token: 'tl' }], projects: [home], unity: [], noScripts: false },

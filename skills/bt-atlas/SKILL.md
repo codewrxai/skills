@@ -1,6 +1,6 @@
 ---
 name: bt-atlas
-description: "The Babylon Toolkit Texture Atlas Skill makes skin sets for TOOLKIT.TextureAtlasSkin — texture variations of any UV-mapped 3D model (characters, creatures, vehicles, props, weapons, buildings) that are drop-in swaps for the same geometry and UVs, switched at runtime by index. Two painting modes: the default repaints the flat atlas with AI image generation and composites it back strictly inside the UV islands (painterly / organic changes: clothing, skin tones, faces, fur, camo, materials, weathering); `--painter` paints by script in the model's 3D frame from a JSON design (team kits, faction and clan colours, armour trims, creature markings, vehicle liveries, stripes, two-tone splits, numbers, names, text and logos that must read correctly, exact brand colours, palette x style families), so bands run straight across UV seams and decals never mirror, even on mirrored or reused UV islands; rigged models are painted in their rest pose. `--template` first gives a model hand-paintable UVs — a paint template of a few big, upright, never-mirrored panels at one texel density, packed with left / right pairs side by side, the hidden and underside trim split off on its old UVs, the existing textures re-baked onto it, and a labelled wire sheet and paint kit for people to paint on — when mirrored or fragmented UVs fight a livery, kit or marking design. Use whenever the user wants skins, outfits, colour variants, team or faction looks, liveries or texture variants for a model. Works for any model — not specific to any one asset or genre."
+description: "The Texture Atlas Skill makes skin sets for the BabylonJS game platform's TOOLKIT.TextureAtlasSkin — texture variations of any UV-mapped 3D model (characters, creatures, vehicles, props, weapons, buildings) that are drop-in swaps for the same geometry and UVs, switched at runtime by index. Two painting modes: the default repaints the flat atlas with AI image generation and composites it back strictly inside the UV islands (painterly / organic changes: clothing, skin tones, faces, fur, camo, materials, weathering); `--painter` paints by script in the model's 3D frame from a JSON design (team kits, faction and clan colours, armour trims, creature markings, vehicle liveries, stripes, two-tone splits, numbers, names, text and logos that must read correctly, exact brand colours, palette x style families), so bands run straight across UV seams and decals never mirror, even on mirrored or reused UV islands; rigged models are painted in their rest pose. `--template` first gives a model hand-paintable UVs — a paint template of a few big, upright, never-mirrored panels at one texel density, packed with left / right pairs side by side, the hidden and underside trim split off on its old UVs, the existing textures re-baked onto it, and a labelled wire sheet and paint kit for people to paint on — when mirrored or fragmented UVs fight a livery, kit or marking design. Use whenever the user wants skins, outfits, colour variants, team or faction looks, liveries or texture variants for a model. Works for any model, asset or genre."
 ---
 
 # What this skill makes
@@ -11,6 +11,10 @@ a creature's colour morphs, a weapon's finishes, a vehicle's liveries, a buildin
 the same kind of output; they differ only in how the slices are painted. Deliver them the same way either way
 (**Deliver the set**, below). A third step, `--template`, prepares the canvas: it gives the model hand-paintable UVs
 that either mode (or a person) then paints on.
+
+The runtime switch (`TOOLKIT.TextureAtlasSkin`) is specific to the BabylonJS game platform. The textures themselves are
+plain images on the model's own UVs, so a three.js, Unreal Engine WASM or Unity WebGL game can swap them with its own
+material code.
 
 # Invocation
 
@@ -174,7 +178,7 @@ user exactly which input failed and why, and ask for a corrected path/URL.
 
   - **kie**: `generate_image` with `reference_paths: [<base.png>, <uv_layout.png>]`
     (in that order), `out_path: <scratch>/raw/skin_var_NN.png`, `output_format: "png"`.
-  - **Higgsfield API** (`HIGGSFIELD_API_KEY`): see the Babylon Toolkit reference `web-higgsfield-cli.md`. Run the
+  - **Higgsfield API** (`HIGGSFIELD_API_KEY`): see the Agent Reference's `web-higgsfield-cli.md`. Run the
     installed wrapper in place, never a copy:
     `HF_API="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/higgsfield/hf-api.mjs"`.
     1. **Use an edit model that takes both references in order**: `alibaba/qwen-image-3/edit` (1–3 ordered
@@ -190,7 +194,7 @@ user exactly which input failed and why, and ask for a corrected path/URL.
        Move it to `<scratch>/raw/skin_var_NN.png`. `composite_skin.py` resizes it to the base texture's size, so
        a 2K output for a 4K texture needs no extra step (the API image models stop at 2K).
     4. Run several variants as parallel calls from the shell, each with its own `--out` folder.
-  - **Higgsfield CLI** (no API key): see the Babylon Toolkit reference `web-higgsfield-cli.md`. Install it locally
+  - **Higgsfield CLI** (no API key): see the Agent Reference's `web-higgsfield-cli.md`. Install it locally
     (`npm i -D @higgsfield/cli`) and add the reference's download wrapper as `scripts/hf-generate.mjs` in
     the project. The CLI only returns URLs; the wrapper saves the file.
     1. **Upload both references once** and reuse the IDs for every variant, because every call that names
@@ -320,7 +324,7 @@ for just those indices.
   rather than widening the mask.
 - Keep raw AI outputs separate from finals so you can re-composite without
   re-generating (e.g. after tuning the mask).
-- For engine import (Unity, Babylon, etc.), the finals go in the project's
+- For engine import (Unity, Unreal, BabylonJS, three.js), the finals go in the project's
   texture folder; the engine generates its own meta/import settings.
 
 ## How to use this skill

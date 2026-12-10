@@ -1,6 +1,6 @@
 ---
 name: bt-hero
-description: "The Babylon Toolkit Hero Skill is the one-shot builder for bt-design's 3D-Hero-Scroll pattern. Give it a plain-language idea, an existing hero image/video, explicit answers, or any combination — it uses what you gave, asks only the questions you didn't answer, records everything in a repeatable hero brief file, and builds the cinematic scroll-scrubbed hero immediately via bt-design. Composable into the spec workflow by mentioning it inside a bt-spec brief (`Use bt-hero to create ...`). Use when the user wants a 3D scroll hero/landing page (e.g. `bt-hero a mustang with a race driver`)."
+description: "The Hero Skill is the one-shot builder for bt-design's 3D-Hero-Scroll pattern. Give it a plain-language idea, an existing hero image/video, explicit answers, or any combination — it uses what you gave, asks only the questions you didn't answer, records everything in a repeatable hero brief file, and builds the cinematic scroll-scrubbed hero immediately via bt-design. Composable into the spec workflow by mentioning it inside a bt-spec brief (`Use bt-hero to create ...`). Use when the user wants a 3D scroll hero/landing page (e.g. `bt-hero a mustang with a race driver`)."
 dependencies: bt-design
 ---
 
