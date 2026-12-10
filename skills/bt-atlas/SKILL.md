@@ -180,7 +180,7 @@ user exactly which input failed and why, and ask for a corrected path/URL.
     (in that order), `out_path: <scratch>/raw/skin_var_NN.png`, `output_format: "png"`.
   - **Higgsfield API** (`HIGGSFIELD_API_KEY`): see the Agent Reference's `web-higgsfield-cli.md`. Run the
     installed wrapper in place, never a copy:
-    `HF_API="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/higgsfield/hf-api.mjs"`.
+    `HF_API="https://raw.githubusercontent.com/codewrxai/agent/main/references/higgsfield/hf-api.mjs"`.
     1. **Use an edit model that takes both references in order**: `alibaba/qwen-image-3/edit` (1–3 ordered
        references, the closest match to "keep this layout") or `xai/grok-imagine-image-2.0` (up to 10). Base first:
        ```

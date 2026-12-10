@@ -51,7 +51,7 @@ Restart your agent session to pick up the skills, instructions and configuration
 
 ### The local Agent Reference
 
-Agents read the [Agent Reference](https://github.com/babylontoolkit/agent), and the project's game-platform document it routes to, before any work.
+Agents read the [Agent Reference](https://github.com/codewrxai/agent), and the project's game-platform document it routes to, before any work.
 `codewrx install` and `codewrx update` download it — `reference.md`, every sub-document, the training
 examples and the 2.7 MB API declarations — into `~/.claude/toolkit/reference/`, beside the Unity helper
 scripts the Reference keeps in `~/.claude/toolkit/` (a `--project` install uses `.claude/toolkit/reference/`

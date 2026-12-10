@@ -186,7 +186,7 @@ NAME=$(basename "$OUT" .unity); SRC_NAME=$(basename "$SOURCE" .unity)
 REPORT="$PROJ/.agents/optimize/$NAME"; QA="$PROJ/.agents/optimize/.qa-tools"
 MERGE='{"cellSize":15,"maxSpread":3,"maxAtlasShare":0.45,"includeShaderGraphs":true,"combineLods":true,"exclude":[],"only":[],"extraShaders":[]}'
 TUNE='{"unskinRigid":true,"unfreezeAnimated":true,"instanceRepeatsFrom":4,"vatCrowdsFrom":4,"keepSourceGI":false,"bakeLights":true,"bakeShadowedLights":false,"keepLights":[],"pointSpotShadowsOff":true,"markStatic":true,"lightmapProbeLit":true,"fixZeroMotionBlur":true,"exclude":[]}'
-WAIT=https://raw.githubusercontent.com/babylontoolkit/agent/main/references/scripts/wait.mjs   # the installed copy; run in place
+WAIT=https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs   # the installed copy; run in place
 
 bt_run() {  # bt_run <File: BtOptimize|BtCombine> <Method> '<json args array>'
   unity command run_script --file "AgentScripts/bt-optimize/$1.cs" --entry "$1.$2" --args "$3" \

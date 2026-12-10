@@ -13,7 +13,7 @@ scenes; geometry, UVs, PBR maps, LODs and skinning for models.
 > judge it in Unity every round, and **count on the parity** — confirming it with browser checkpoints at
 > **milestones** (§ 6.B), not every round. How each feature crosses (directly, by a bake, or by a toolkit
 > equivalent) is the Agent Reference's
-> [Unity Authoring Recipes](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-authoring-recipes.md) §0.
+> [Unity Authoring Recipes](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-authoring-recipes.md) §0.
 
 > ### Unity is the content-creation tool and the asset manager. Blender is a tool inside it.
 >
@@ -39,10 +39,10 @@ scenes; geometry, UVs, PBR maps, LODs and skinning for models.
 > that level's export; there is nothing asset-specific to do for it. See § 6.B.
 
 > **Required reading before round 1.** Read the Agent Reference's
-> [Unity Exporter Instructions](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-exporter-cli.md)
-> and [Unity Authoring Recipes](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-authoring-recipes.md)
+> [Unity Exporter Instructions](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-exporter-cli.md)
+> and [Unity Authoring Recipes](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-authoring-recipes.md)
 > in full — and, for any round that touches Blender, the
-> [Blender Headless CLI Instructions](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/unity-blender-cli.md).
+> [Blender Headless CLI Instructions](https://raw.githubusercontent.com/codewrxai/agent/main/references/unity-blender-cli.md).
 > Section numbers below (§4B, §8, §10 …) refer to whichever is named. Builder subagents must be given them
 > too — a subagent does not inherit your context.
 
@@ -227,9 +227,9 @@ asset reads as plastic. Image generation through the project's configured genera
 target's subject into a GLB blockout. Pick the generator in this order and record it in `pipeline.md`:
 
 1. **Hi3D**, when the project's `.env` has `HI3D_ACCESS_KEY` + `HI3D_SECRET_KEY`. It is the preferred mesh generator
-   ([Hi3D API](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-hi3d-api.md)):
+   ([Hi3D API](https://raw.githubusercontent.com/codewrxai/agent/main/references/web-hi3d-api.md)):
    ```
-   HI3D_API="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/hi3d/hi3d-api.mjs"
+   HI3D_API="https://raw.githubusercontent.com/codewrxai/agent/main/references/hi3d/hi3d-api.mjs"
    node "$HI3D_API" image-to-3d --estimate --file images=<subject.png> --set face=100000
    node "$HI3D_API" image-to-3d --out <round-dir> --name blockout --file images=<subject.png> --set face=100000
    ```

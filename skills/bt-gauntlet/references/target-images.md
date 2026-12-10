@@ -35,7 +35,7 @@ the interview, and record it in `pipeline.md` so a resumed session uses the same
 Check the keys by their shape only (set or not, their length), never by printing them.
 
 **kie (default)** — see
-[Image, Video And Sound Generation](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-kie-servers.md):
+[Image, Video And Sound Generation](https://raw.githubusercontent.com/codewrxai/agent/main/references/web-kie-servers.md):
 
 ```
 generate_image(prompt, out_path, reference_paths?, model?, aspect_ratio?, resolution?, output_format?)
@@ -46,11 +46,11 @@ generate_image(prompt, out_path, reference_paths?, model?, aspect_ratio?, resolu
 - `aspect_ratio` → match the locked camera's aspect; `resolution: "2K"` or `"4K"`; `output_format: "png"`
 
 **Higgsfield API** (`HIGGSFIELD_API_KEY`) — see
-[Higgsfield CLI and API](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-higgsfield-cli.md),
+[Higgsfield CLI and API](https://raw.githubusercontent.com/codewrxai/agent/main/references/web-higgsfield-cli.md),
 which has the full kie → API table. Run the installed wrapper in place, never a copy:
 
 ```
-HF_API="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/higgsfield/hf-api.mjs"
+HF_API="https://raw.githubusercontent.com/codewrxai/agent/main/references/higgsfield/hf-api.mjs"
 node "$HF_API" xai/grok-imagine-image-2.0 --estimate --set prompt="…" --file image_urls[]=<current-state.png> \
      --set resolution=2k --set aspect_ratio=16:9
 node "$HF_API" xai/grok-imagine-image-2.0 --out <round-dir>/gen --set prompt="…" \
@@ -66,7 +66,7 @@ node "$HF_API" xai/grok-imagine-image-2.0 --out <round-dir>/gen --set prompt="�
   and no workspace step.
 
 **Higgsfield CLI** (no API key) — see
-[Higgsfield CLI](https://raw.githubusercontent.com/babylontoolkit/agent/main/references/web-higgsfield-cli.md).
+[Higgsfield CLI](https://raw.githubusercontent.com/codewrxai/agent/main/references/web-higgsfield-cli.md).
 Install it locally (`npm i -D @higgsfield/cli`) and generate through the reference's download wrapper
 `scripts/hf-generate.mjs`, which saves the result to `--out` the way kie saves to `out_path`. The CLI itself only
 returns CDN URLs. Map each kie-shaped call like this:

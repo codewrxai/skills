@@ -62,7 +62,7 @@ test('rewrites links, bare URLs and downloads to the local copy, and nothing els
     `\`${URL}training/declarations/babylon.toolkit.d.ts\``,
     `[Section](${URL}references/ui.md#decision-matrix)`,
     `curl -fsSL ${URL}references/scripts/bt-stop-editor.sh -o ~/.claude/toolkit/bt-stop-editor.sh`,
-    'https://raw.githubusercontent.com/babylontoolkit/skills/main/skills/bt-atlas/SKILL.md',
+    'https://raw.githubusercontent.com/codewrxai/skills/main/skills/bt-atlas/SKILL.md',
   ].join('\n');
   const { text, links, downloads } = reference.rewriteText(source, dir);
   assert.equal(downloads, 1);
@@ -73,7 +73,7 @@ test('rewrites links, bare URLs and downloads to the local copy, and nothing els
     `\`${dir}/training/declarations/babylon.toolkit.d.ts\``,
     `[Section](${dir}/references/ui.md#decision-matrix)`,
     `cp "${dir}/references/scripts/bt-stop-editor.sh" ~/.claude/toolkit/bt-stop-editor.sh`,
-    'https://raw.githubusercontent.com/babylontoolkit/skills/main/skills/bt-atlas/SKILL.md',
+    'https://raw.githubusercontent.com/codewrxai/skills/main/skills/bt-atlas/SKILL.md',
   ]);
 });
 

@@ -1,4 +1,4 @@
-// SOURCE: AgentReference references/scripts/bt-bootstrap.cs (the babylontoolkit/agent repo) - keep in sync.
+// SOURCE: AgentReference references/scripts/bt-bootstrap.cs (the codewrxai/agent repo) - keep in sync.
 // Everything below the marker line is a VERBATIM copy of that file. tests/bridge-unity-scaffold.test.js pins its
 // sha256 (7970a089b7600e344e8c2ac482d1480bcd8d9567853fc8248f0e792d8b66f824), recorded from the source at copy time: re-copy the file and update the hash together.
 // ---- verbatim from here ----

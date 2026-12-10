@@ -90,7 +90,7 @@ image/video tool. The parameter names below (`reference_paths`, `image_paths`,
 > **If using the Higgsfield API** (`HIGGSFIELD_API_KEY` in `.env`, checked by
 > shape only): read the Agent Reference's `web-higgsfield-cli.md` sub-document
 > first. Run the Reference's installed wrapper in place, never a copy:
-> `HF_API="https://raw.githubusercontent.com/babylontoolkit/agent/main/references/higgsfield/hf-api.mjs"`.
+> `HF_API="https://raw.githubusercontent.com/codewrxai/agent/main/references/higgsfield/hf-api.mjs"`.
 > It uploads local files, waits, and saves every result as
 > `<request_id>_<field>.<ext>` under `--out <dir>`, listing them under `files`
 > on stdout. Move each one to the path the step names. KIE-shaped calls map like this:
