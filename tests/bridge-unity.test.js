@@ -10,7 +10,7 @@ const { executeUnity, executeUnityProject, CANCELLED, NO_PROJECT } = require('..
 const { resolveProjectPath, SCRIPTS_OFF, SCRIPTS_DISABLED_LOCALLY } = require('../lib/bridge/unity/guard');
 const { discoverUnity, probeDevServer, createWorkspace, UNKNOWN_COMMAND_MEMORY_MS } = require('../lib/bridge/unity/discover');
 const { createAutomation, MAX_LOGGED_REASON } = require('../lib/bridge/unity/automation');
-const { makeExecuteDispatch, makeHello, makeDevServerProbe } = require('../lib/bridge/cli');
+const { makeExecuteDispatch, makeHello, makeDevServerProbe, NO_SCRIPT_PROJECT } = require('../lib/bridge/cli');
 const { BRIDGE_PROTOCOL_VERSION } = require('../lib/bridge/protocol');
 
 function scratch(t) {
@@ -163,7 +163,7 @@ test('unity.list with ≤ 5 matches also fetches --detail full and prints each p
 test('bt_export_level with a dirty open scene → refused naming it, and no export call', async (t) => {
   const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, {
     answer: (args) =>
-      args[1] === 'list_open_scenes' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: true }] }) } : { stdout: envelope({}) },
+      args[1] === 'scene list_open' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: true }] }) } : { stdout: envelope({}) },
   });
   const r = refused(events);
   assert.ok(r && r.reason.includes('Assets/A.unity'));
@@ -174,7 +174,7 @@ test('bt_export_level with a dirty open scene → refused naming it, and no expo
 
 test('an unreadable open-scene list refuses the export with the reason', async (t) => {
   const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, {
-    answer: (args) => (args[1] === 'list_open_scenes' ? { code: 1, stdout: '', stderr: 'No Unity Editor is running' } : { stdout: envelope({}) }),
+    answer: (args) => (args[1] === 'scene list_open' ? { code: 1, stdout: '', stderr: 'No Unity Editor is running' } : { stdout: envelope({}) }),
   });
   assert.ok(refused(events).reason.includes('No Unity Editor is running'));
   assert.ok(!calls.some((c) => c.args[1] === 'bt_export_level'));
@@ -182,7 +182,7 @@ test('an unreadable open-scene list refuses the export with the reason', async (
 
 test('unity.editor close also runs the unsaved-work guard', async (t) => {
   const { calls, events } = await run(t, { kind: 'unity.editor', action: 'close' }, {
-    answer: (args) => (args[1] === 'list_open_scenes' ? { stdout: envelope({ scenes: [{ name: 'Main', dirty: true }] }) } : { stdout: envelope({}) }),
+    answer: (args) => (args[1] === 'scene list_open' ? { stdout: envelope({ scenes: [{ name: 'Main', dirty: true }] }) } : { stdout: envelope({}) }),
   });
   assert.ok(refused(events).reason.includes('Main'));
   assert.ok(!calls.some((c) => c.args[0] === 'close'));
@@ -203,7 +203,7 @@ test('run_script: outer success true but data.result.success false → ok false;
     }
   );
   assert.equal(sawFile, true);
-  assert.equal(calls[0].args[1], 'run_script');
+  assert.equal(calls[0].args[1], 'script run');
   assert.equal(calls[0].args[calls[0].args.indexOf('--entry') + 1], 'S.Run');
   assert.equal(final(events).result.ok, false);
   assert.equal(fs.existsSync(path.join(P.root, '.bridge', 'scripts', 'job1.cs')), false);
@@ -213,7 +213,7 @@ test('a capture → image.base64 set, and the scratch PNG is removed', async (t)
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
   const { P, calls, events } = await run(t, { kind: 'unity.capture', view: 'game', width: 512, height: 256 }, {
     answer: (args) => {
-      fs.writeFileSync(args[args.indexOf('--output') + 1], png);
+      fs.writeFileSync(args[args.indexOf('--output-path') + 1], png);
       return { stdout: envelope({ path: 'x' }) };
     },
   });
@@ -221,8 +221,9 @@ test('a capture → image.base64 set, and the scratch PNG is removed', async (t)
   assert.equal(f.ok, true);
   assert.equal(f.image.base64, png.toString('base64'));
   assert.equal(f.image.mimeType, 'image/png');
-  assert.equal(calls[0].args[1], 'screenshot');
+  assert.equal(calls[0].args[1], 'capture game_view');
   assert.equal(calls[0].args[calls[0].args.indexOf('--width') + 1], '512');
+  assert.ok(!calls[0].args.includes('--view'), 'the view is chosen by the command name, not a parameter');
   assert.equal(fs.existsSync(path.join(P.root, '.bridge', 'out', 'job1.png')), false);
 });
 
@@ -230,11 +231,12 @@ test('a capture over the image cap retries once at half size, then fails "captur
   const big = Buffer.alloc(400_000); // base64 > 400_000 chars
   const { calls, events } = await run(t, { kind: 'unity.capture', view: 'scene', width: 1024, height: 1024 }, {
     answer: (args) => {
-      fs.writeFileSync(args[args.indexOf('--output') + 1], big);
+      fs.writeFileSync(args[args.indexOf('--output-path') + 1], big);
       return { stdout: envelope({}) };
     },
   });
   assert.equal(calls.length, 2);
+  assert.equal(calls[0].args[1], 'capture scene_view');
   assert.equal(calls[1].args[calls[1].args.indexOf('--width') + 1], '512');
   assert.equal(final(events).result.text, 'capture too large');
 });
@@ -256,7 +258,7 @@ test('D58: Allow scripts off → refused naming the dialog switch; nothing runs'
   const a = await run(t, op);
   assert.equal(
     refused(a.events).reason,
-    'Scripts are off for this computer — the user can turn on Allow scripts in the Unity Bridge dialog (the cube icon in the App Builder).'
+    'Scripts are off for this computer — the user can turn on Allow scripts in the Desktop Client Bridge dialog (the cube icon in the App Builder).'
   );
   assert.equal(refused(a.events).reason, SCRIPTS_OFF);
   assert.equal(a.calls.length, 0);
@@ -266,7 +268,7 @@ test('D58: --no-scripts → its own sentence, and it wins over the switch whiche
   const op = { kind: 'unity.script', source: 'class A {}', entry: 'A.Run' };
   for (const allowScripts of [true, false]) {
     const b = await run(t, op, { extra: { allowScripts }, noScripts: true });
-    assert.equal(refused(b.events).reason, 'Scripts are disabled on this computer (--no-scripts) — the Allow scripts switch has no effect; the user must re-run the install command from the Unity Bridge dialog without --no-scripts.');
+    assert.equal(refused(b.events).reason, 'Scripts are disabled on this computer (--no-scripts) — the Allow scripts switch has no effect; the user must re-run the install command from the Desktop Client Bridge dialog without --no-scripts.');
     assert.equal(refused(b.events).reason, SCRIPTS_DISABLED_LOCALLY);
     assert.equal(b.calls.length, 0);
   }
@@ -308,7 +310,8 @@ test('a long command gets the 1800 s timeouts', async (t) => {
 
 test('screenshot with no output → P/.bridge/out/<jobId>.png; a path param resolves under P', async (t) => {
   const a = await run(t, { kind: 'unity.command', name: 'screenshot', params: {} });
-  assert.equal(a.calls[0].args[a.calls[0].args.indexOf('--output') + 1], path.join(a.P.root, '.bridge', 'out', 'job1.png'));
+  assert.equal(a.calls[0].args[1], 'capture game_view', 'the pre-1.0.1 name is renamed');
+  assert.equal(a.calls[0].args[a.calls[0].args.indexOf('--output-path') + 1], path.join(a.P.root, '.bridge', 'out', 'job1.png'));
   const b = await run(t, { kind: 'unity.command', name: 'save_scene_as', params: { save_path: 'Assets/B.unity' } });
   assert.equal(b.calls[0].args[b.calls[0].args.indexOf('--save_path') + 1], path.join(b.P.root, 'Assets', 'B.unity'));
 });
@@ -416,7 +419,7 @@ function fakeApi(answer) {
 }
 
 const exportAnswer = (args) =>
-  args[1] === 'list_open_scenes' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: false }] }) } : { stdout: envelope({ ok: true }) };
+  args[1] === 'scene list_open' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: false }] }) } : { stdout: envelope({ ok: true }) };
 
 test('automation: the grant is handed to Unity BEFORE the export, and never appears in events or results', async (t) => {
   const GRANT = 'g-secret-grant-token';
@@ -537,7 +540,9 @@ test('with no current project every Unity, dev-server and Blender job is refused
   }
   assert.equal(calls.length, 0);
   assert.equal(events.length, 4);
+  const blenderEvent = events.pop();
   for (const e of events) assert.deepEqual(e, { jobId: 'job1', type: 'refused', reason: NO_PROJECT });
+  assert.deepEqual(blenderEvent, { jobId: 'job1', type: 'refused', reason: NO_SCRIPT_PROJECT });
   assert.equal(NO_PROJECT, 'No Unity project is open. Use unity_project to open or create one.');
 });
 
@@ -659,12 +664,12 @@ test('discovery: --projects overrides the folder (cwd project is then not curren
   assert.deepEqual(withUnity.projects.map((p) => p.name), ['OtherGame', 'Extra']);
 });
 
-/** A fake Unity CLI for unity.project: `projects new` makes the folder; `status` reports `ready` for `readyRoots`. */
+/** A fake Unity CLI for unity.project: `projects create` makes the folder; `status` reports `ready` for `readyRoots`. */
 function projectCli({ readyAfterOpen = true, readyRoots = [] } = {}) {
   const ready = new Set(readyRoots);
   return fakeRun((args) => {
-    if (args[0] === 'projects' && args[1] === 'new') {
-      const dir = path.join(args[args.indexOf('--path') + 1], args[2]);
+    if (args[0] === 'projects' && args[1] === 'create') {
+      const dir = path.join(args[args.indexOf('--output-dir') + 1], args[2]);
       makeProject(dir);
       return { stdout: JSON.stringify({ success: true, data: { path: dir, version: '6000.5.10f1', opened: false }, errors: [] }) };
     }
@@ -747,7 +752,7 @@ test('unity.project open: an Editor that never reports ready → ok:false after 
   assert.equal(workspace.current().name, 'Slow');
 });
 
-test('unity.project open: "ready" waits until editor_status answers — a 503 Server Busy (or compiling) is NOT ready (T24 item 12)', async (t) => {
+test('unity.project open: "ready" waits until editor status answers — a 503 Server Busy (or compiling) is NOT ready (T24 item 12)', async (t) => {
   const folder = fs.realpathSync(scratch(t));
   makeProject(path.join(folder, 'Busy'), { pipeline: true });
   const workspace = createWorkspace({ projectsDir: folder });
@@ -759,7 +764,7 @@ test('unity.project open: "ready" waits until editor_status answers — a 503 Se
   let asked = 0;
   const base = projectCli();
   const cli = fakeRun((args, opts) => {
-    if (args[0] === 'command' && args[1] === 'editor_status') return answers[Math.min(asked++, answers.length - 1)];
+    if (args[0] === 'command' && args[1] === 'editor status') return answers[Math.min(asked++, answers.length - 1)];
     if (args[0] === 'open' || args[0] === 'status' || args[0] === 'pipeline') return base.runProcess('/fake/unity', args, opts).then((r) => r);
     return { stdout: envelope({}) };
   });
@@ -786,7 +791,7 @@ test('unity.project list: names with versions and the current one marked; no CLI
   assert.ok(!text.includes(folder));
 });
 
-test('hello (protocol 2): projectsDir is the folder NAME only — no absolute path leaves this computer', async (t) => {
+test('hello (protocol 3): projectsDir is the folder NAME only — no absolute path leaves this computer', async (t) => {
   const home = fs.realpathSync(scratch(t));
   const folder = path.join(home, 'My Unity Projects');
   const cur = makeProject(path.join(folder, 'Game'));
@@ -800,8 +805,10 @@ test('hello (protocol 2): projectsDir is the folder NAME only — no absolute pa
     helperVersion: '9.9.9',
     os: 'darwin',
   })();
-  assert.equal(BRIDGE_PROTOCOL_VERSION, 2);
-  assert.equal(hello.protocol, 2);
+  assert.equal(BRIDGE_PROTOCOL_VERSION, 3);
+  assert.equal(hello.protocol, 3);
+  assert.deepEqual(hello.unrealEngines, [], 'no Unreal sources → an empty engine list');
+  assert.deepEqual(hello.unrealProjects, []);
   assert.equal(hello.projectsDir, 'My Unity Projects');
   assert.equal(hello.currentProject, 'Game');
   assert.deepEqual(hello.unityProjects.map((p) => p.name), ['Game', 'Other']);
@@ -924,7 +931,7 @@ test('unity.editor open launches detached too; a launcher that exits non-zero �
     answer: (args) =>
       args[0] === 'status'
         ? { stdout: JSON.stringify({ success: true, data: { instances: [{ project: P.root, state: 'ready' }] }, errors: [] }) }
-        : args[1] === 'editor_status'
+        : args[1] === 'editor status'
           ? { stdout: envelope({ status: 'ready' }) }
           : { stdout: '' },
   });
@@ -943,7 +950,7 @@ test('unity.editor open launches detached too; a launcher that exits non-zero �
 test('after a capture or a script, empty .bridge/out, .bridge/scripts and .bridge are removed', async (t) => {
   const cap = await run(t, { kind: 'unity.capture', view: 'game', width: 128, height: 128 }, {
     answer: (args) => {
-      fs.writeFileSync(args[args.indexOf('--output') + 1], Buffer.from([1]));
+      fs.writeFileSync(args[args.indexOf('--output-path') + 1], Buffer.from([1]));
       return { stdout: envelope({}) };
     },
   });
@@ -1165,4 +1172,150 @@ test('makeDevServerProbe keeps the unknown-command memory (within 5 minutes) and
   clock += 60_000;
   await probe();
   assert.equal(r.probed.length, 1, 'one unknown-command answer, then never again for this Toolkit version');
+});
+
+// ── Unity CLI 1.0.1 (editor 6000.5.10f1): bare command results, failures on stderr, renamed commands ──────
+// Fixtures are the CLI's real output, captured from `unity command … --format json` against an open Editor.
+
+/** `unity command get_hierarchy` — printed bare on stdout, exit 0. */
+const REAL_HIERARCHY =
+  '{"sceneName":"","scenePath":"","isDirty":false,"isActive":true,"roots":[{"name":"Main Camera","instanceId":568105589213754082,"hierarchyPath":"/Main Camera","activeSelf":true,"components":["Transform","Camera","AudioListener"],"children":[]},{"name":"Directional Light","instanceId":568105589213754074,"hierarchyPath":"/Directional Light","activeSelf":true,"components":["Transform","Light"],"children":[]}]}\n';
+/** `unity command list_open` (`scene list_open`) — bare, exit 0. */
+const REAL_LIST_OPEN = '{"name":"","path":"","isLoaded":true,"isDirty":false,"isActive":true,"rootCount":2}\n';
+/** An unknown command — empty stdout, the error as JSON on stderr, exit 13. */
+const REAL_UNKNOWN_COMMAND = {
+  code: 13,
+  stdout: '',
+  stderr:
+    '{"error":"No command named \'get_component\' is available.","candidates":[{"name":"component get_fields","description":"Read serialized fields of a component/asset.","effect":"readOnly"},{"name":"component get_properties","description":"Get a component\'s serialized properties as a JSON map.","effect":"readOnly"}]}\n',
+};
+/** `script run` whose entry point threw — empty stdout, text and a stack trace on stderr, exit 6. */
+const REAL_SCRIPT_THREW = {
+  code: 6,
+  stdout: '',
+  stderr:
+    'error: The entry point threw Exception: boom\n  at BridgeProbe.Boom () [0x00001] in /p/.bridge/scripts/probe.cs:1 \n  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj) [0x0006a] in <52dc19907c3246f3bba74a85740591e7>:0 \n',
+};
+
+test('Unity CLI 1.0.1: a bare get_hierarchy result is read as success, 64-bit ids exact', async (t) => {
+  const { events } = await run(t, { kind: 'unity.command', name: 'get_hierarchy', params: {} }, { answer: () => ({ stdout: REAL_HIERARCHY }) });
+  const result = final(events).result;
+  assert.equal(result.ok, true);
+  assert.equal(JSON.parse(result.text).roots[0].name, 'Main Camera');
+  assert.ok(result.text.includes('"568105589213754082"'), 'the instance id is kept exact, as a string');
+});
+
+test('Unity CLI 1.0.1: a bare list_open result is read as success', async (t) => {
+  const { events } = await run(t, { kind: 'unity.command', name: 'list_open', params: {} }, { answer: () => ({ stdout: REAL_LIST_OPEN }) });
+  assert.equal(final(events).result.ok, true);
+  assert.equal(JSON.parse(final(events).result.text).rootCount, 2);
+});
+
+test('Unity CLI 1.0.1: a failure on stderr is reported with its own message (and the suggested commands)', async (t) => {
+  const { events } = await run(t, { kind: 'unity.command', name: 'get_component', params: {} }, { answer: () => REAL_UNKNOWN_COMMAND });
+  const result = final(events).result;
+  assert.equal(result.ok, false);
+  assert.equal(result.exitCode, 13);
+  assert.equal(result.text, "No command named 'get_component' is available. Similar commands: component get_fields, component get_properties.");
+});
+
+test('Unity CLI 1.0.1: a script that threw → its message without the stack trace', async (t) => {
+  const { calls, events } = await run(t, { kind: 'unity.script', source: 'public static class S { public static void Run() {} }', entry: 'S.Run' }, {
+    extra: { allowScripts: true },
+    answer: () => REAL_SCRIPT_THREW,
+  });
+  assert.equal(calls[0].args[1], 'script run');
+  assert.equal(final(events).result.ok, false);
+  assert.equal(final(events).result.text, 'The entry point threw Exception: boom');
+});
+
+test('Unity CLI 1.0.1: a script result printed bare is the result text', async (t) => {
+  const bare = '{"result":"hi from script run","diagnostics":[],"compileMs":258,"executeMs":0,"assemblyName":"PipelineRunScript_probe"}\n';
+  const { events } = await run(t, { kind: 'unity.script', source: 'public static class S { public static string Run() { return "hi"; } }', entry: 'S.Run' }, {
+    extra: { allowScripts: true },
+    answer: () => ({ stdout: bare }),
+  });
+  assert.equal(final(events).result.ok, true);
+  assert.equal(JSON.parse(final(events).result.text).result, 'hi from script run');
+});
+
+test('Unity CLI 1.0.1: unity_capture calls capture game_view / capture scene_view with --output-path', async (t) => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 9]);
+  for (const view of ['game', 'scene']) {
+    const { calls, events } = await run(t, { kind: 'unity.capture', view, width: 640, height: 360 }, {
+      answer: (args) => {
+        const file = args[args.indexOf('--output-path') + 1];
+        fs.writeFileSync(file, png);
+        return { stdout: JSON.stringify({ width: 640, height: 360, encoding: 'png', bytes: png.length, source: 'screen', savedPath: file }) };
+      },
+    });
+    assert.equal(calls[0].args[1], `capture ${view}_view`);
+    assert.deepEqual(calls[0].args.slice(calls[0].args.indexOf('--') + 2), [calls[0].args[calls[0].args.indexOf('--output-path') + 1], '--width', '640', '--height', '360']);
+    assert.equal(final(events).result.ok, true);
+    assert.equal(final(events).result.image.base64, png.toString('base64'));
+  }
+});
+
+test('Unity CLI 1.0.1: a capture that fails on stderr is reported, not read as a missing file', async (t) => {
+  const { events } = await run(t, { kind: 'unity.capture', view: 'game', width: 64, height: 64 }, {
+    answer: () => ({ code: 6, stdout: '', stderr: 'error: COMMAND_FAILED: The Game view is not open.\n' }),
+  });
+  assert.equal(final(events).result.ok, false);
+  assert.equal(final(events).result.text, 'COMMAND_FAILED: The Game view is not open.');
+});
+
+test('Unity CLI 1.0.1: unity_list_commands reads a bare listing', async (t) => {
+  const listing = {
+    commands: [
+      { command: 'capture game_view', name: 'game_view', group: 'capture', description: 'Capture the game view as a PNG.', parameters: [] },
+      { command: 'capture scene_view', name: 'scene_view', group: 'capture', description: 'Capture the active Scene View as a PNG.', parameters: [] },
+    ],
+    count: 2,
+    total: 2,
+    offset: 0,
+    limit: 200,
+  };
+  const { events } = await run(t, { kind: 'unity.list', query: 'capture' }, { answer: () => ({ stdout: JSON.stringify(listing) }) });
+  assert.equal(final(events).result.ok, true);
+  assert.match(final(events).result.text, /^2 command\(s\):\ngame_view — Capture the game view as a PNG\./);
+});
+
+test('Unity CLI 1.0.1: an unsaved untitled scene (bare scene list_open) refuses the export as "Untitled"', async (t) => {
+  const dirtyUntitled = '{"name":"","path":"","isLoaded":true,"isDirty":true,"isActive":true,"rootCount":2}';
+  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, {
+    answer: (args) => (args[1] === 'scene list_open' ? { stdout: dirtyUntitled } : { stdout: '{}' }),
+  });
+  assert.match(refused(events).reason, /unsaved changes in Untitled\./);
+  assert.ok(!calls.some((c) => c.args[1] === 'bt_export_level'));
+});
+
+test('Unity CLI 1.0.1: pre-1.0.1 command names the model may still use are renamed', async (t) => {
+  const renamed = [
+    ['editor_status', {}, 'editor status', []],
+    ['package_status', {}, 'package status', []],
+    ['package_add', { identifier: 'com.unity.x@1.0.0', confirm: true }, 'package add', ['--confirm', 'true', '--name', 'com.unity.x@1.0.0']],
+    ['screenshot', { view: 'scene', width: 64 }, 'capture scene_view', ['--width', '64', '--output-path']],
+  ];
+  for (const [name, params, current, expectedParams] of renamed) {
+    const { calls } = await run(t, { kind: 'unity.command', name, params }, { extra: { consentGranted: true } });
+    assert.equal(calls[0].args[1], current, `${name} → ${current}`);
+    const passed = calls[0].args.slice(calls[0].args.indexOf('--') + 1);
+    assert.deepEqual(passed.slice(0, expectedParams.length), expectedParams);
+  }
+});
+
+test('Unity CLI 1.0.1 policy: "run" (script run) needs Allow scripts; an output-path outside the project is refused', async (t) => {
+  const { classifyOperation } = require('../lib/bridge/policy');
+  assert.equal(classifyOperation({ kind: 'unity.command', name: 'run', params: {} }).tier, 'scripts');
+  const { calls, events } = await run(t, { kind: 'unity.command', name: 'game_view', params: { 'output-path': '../x.png' } }, { extra: { consentGranted: true } });
+  assert.ok(refused(events));
+  assert.equal(calls.length, 0);
+});
+
+test('the classic envelope (other subcommands, older CLIs) is still read as before', async (t) => {
+  const { events } = await run(t, { kind: 'unity.command', name: 'get_hierarchy', params: {} }, {
+    answer: () => ({ code: 1, stdout: JSON.stringify({ success: false, command: 'command', data: null, errors: [{ code: 'COMMAND_FAILED', message: 'Scene not loaded' }] }) }),
+  });
+  assert.equal(final(events).result.ok, false);
+  assert.equal(final(events).result.text, 'Scene not loaded');
 });

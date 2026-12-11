@@ -1,4 +1,4 @@
-CODEWRX: Bolt Desktop Agent (1.0.4)
+CODEWRX: Bolt Desktop Agent (1.0.5)
 
 The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 
@@ -32,7 +32,8 @@ Restart your agent session to pick up the skills, instructions and configuration
 | `codewrx uninstall` | Remove what it installed — and nothing else |
 | `codewrx doctor` | Verify the install; prints `INSTALL OK` or lists what is missing |
 | `codewrx targets` | Show every target and the paths it writes to |
-| `codewrx bridge` | Connect this computer to the App Builder so it can drive Unity and Blender |
+| `codewrx bridge` | Connect this computer to the App Builder so it can drive Unity, Unreal and Blender |
+| `codewrx blender` | The Blender the bridge uses (5.3 or newer): `status`, `install`, `update`, `remove` |
 | `codewrx diskinfo` | Show where your disk space is going — read-only, macOS, Windows and Linux |
 | `codewrx kill` | Free a port or range of ports, stop processes by id, or list listening ports — macOS, Windows and Linux |
 
@@ -205,16 +206,21 @@ Skill folders are tracked in `~/.codewrx/install-manifest.json`, so `update` and
 `uninstall` only ever touch folders this package installed — a skill you wrote yourself that
 happens to be named `bt-something` is safe.
 
-## Unity Bridge (App Builder)
+## Desktop Client Bridge (Unity, Unreal, Blender)
 
 `codewrx bridge` connects this computer to the 3D App Builder, so the builder's
-chat can open, create, edit and export Unity projects and drive Blender installed here.
+chat can open, create, edit and export Unity and Unreal projects and drive Blender here.
 
-Open the Unity Bridge dialog in the App Builder (the cube icon in the chat box), type your App
+Creating a BabylonJS, Unity Engine or Unreal Engine project in the App Builder needs the bridge: paired,
+online, and reporting Unity (BabylonJS, Unity Engine) or Unreal Engine 5.9 or newer. ThreeJS, the App
+Builder's default, does not — without the bridge its scenes are built in code — but its Blender content
+comes through the bridge.
+
+Open the Desktop Client Bridge dialog in the App Builder (the cube icon in the chat box), type your App
 Builder projects folder (the one you picked for your projects in the App Builder), copy the one command
 it then shows, and run it once in a terminal. The command points the helper at the Unity folder inside
 your App Builder projects folder, where Unity projects live beside the `Apps` folder of apps (the
-Unity Bridge dialog fills it in):
+Desktop Client Bridge dialog fills it in):
 
 ```bash
 npx @codewrx/bolt-desktop-agent bridge --install-service --pair K7QM-2XWD --projects "/Users/you/Projects/Unity"
@@ -233,7 +239,8 @@ it re-installs and restarts the service. `codewrx bridge --uninstall-service` st
 starting it at login; the pairing is kept until `codewrx bridge logout`.
 
 The App Builder can list the Unity projects in the projects folder, open one, or create a new one
-there — the project it opened or created last is the one every other Unity and Blender job works on.
+there — the project it opened or created last is the one every other Unity job works on (a Blender
+script works in the current Blender project when there is one, below).
 Run in the terminal (without `--install-service`) and without `--projects`, the bridge uses the folder
 it runs in — or, started inside a Unity project, that project's parent, with that project open. Only folder and project NAMES are sent to the App Builder, never a path.
 
@@ -245,30 +252,64 @@ current project, so two builders never drive Unity at the same time.
 
 | Option | Effect |
 |--------|--------|
-| `--pair <code>` | The install code from the Unity Bridge dialog |
+| `--pair <code>` | The install code from the Desktop Client Bridge dialog |
 | `--install-service` | Pair, then start the bridge now and at every login |
 | `--uninstall-service` | Stop the service and remove it (the pairing is kept) |
 | `--server <url>` | Another App Builder — `https://`, or `http://localhost` for development (repeatable) |
-| `--projects <folder>` | A Unity projects folder (repeatable; created if missing) — with the App Builder, the Unity folder inside your App Builder projects folder (the Unity Bridge dialog fills it in). Required for `--install-service`; default only when running in the terminal: this folder, or its parent inside a Unity project |
+| `--projects <folder>` | A Unity projects folder (repeatable; created if missing) — with the App Builder, the Unity folder inside your App Builder projects folder (the Desktop Client Bridge dialog fills it in). Required for `--install-service`; default only when running in the terminal: this folder, or its parent inside a Unity project |
 | `--unity <path>` | Also serve this Unity project (repeatable); the first one starts as the current project |
-| `--blender <path>` | The Blender executable to use |
+| `--blender <path>` | The Blender executable to check first (also `BLENDER`); used only when it is 5.3 or newer |
 | `--no-scripts` | Never run C# or Python scripts on this computer, whatever Allow scripts says |
 
 Without `--install-service`, `codewrx bridge [--pair <code>]` runs the bridge in the terminal until
 Ctrl-C. With no stored pairing and no `--pair`, it says so and exits: copy the install command from
-the Unity Bridge dialog. `codewrx bridge status` shows the App Builders this computer is paired with
+the Desktop Client Bridge dialog. `codewrx bridge status` shows the App Builders this computer is paired with
 and whether the service is installed; `codewrx bridge logout [--server <url>]` unpairs it (all App
 Builders by default) and deletes the credentials. `codewrx doctor` reports the service state too.
 Credentials and service settings live in `~/.codewrx/bridge.json`, readable by you only.
+
+### Blender
+
+Unity and Unreal Engine are yours to install: you sign in and accept their licences, and the bridge never
+installs or removes them. Blender is the bridge's: when no usable Blender (5.3 or newer) is found, it
+installs the newest stable official release, its SHA-256 checked, as the normal Blender app you can open
+too. A usable Blender you installed yourself is used as it is.
+
+| OS | Where the bridge installs Blender |
+|----|-----------------------------------|
+| macOS | `/Applications/Blender.app` (`~/Applications/Blender.app` when `/Applications` is not writable) |
+| Windows | `%LOCALAPPDATA%\Programs\Blender Foundation\Blender <major.minor>\`, with a Start Menu shortcut |
+| Linux | `~/.local/opt/blender-<version>/`, with `~/.local/share/applications/blender.desktop` |
+
+The bridge records the install it made in `~/.codewrx/bridge.json` and only ever updates or removes that
+one. Replacing a Blender you installed needs your consent, and removing always does; a Blender you
+installed is never removed. The same commands work in a terminal:
+
+```bash
+codewrx blender status                  # which Blender the bridge uses: path, version, usable, bridge-managed
+codewrx blender install [--root <dir>]  # install when none is usable
+codewrx blender update [--yes]          # update the bridge's own install (--yes replaces one you installed)
+codewrx blender remove --yes            # remove the bridge's own install
+```
+
+`--root <dir>` (or `CODEWRX_APPLICATIONS_DIR`) installs into another folder instead of the Applications location.
+
+A ThreeJS game's Blender work lives in a companion folder, `Blender/<Name>/`, beside `Apps` and `Unity` in
+your App Builder projects folder: the `.blend` sources, an `export/` folder for the GLBs, and the helper's
+`.bridge/`. The helper serves `export/` at `http://localhost:<port>/` (the first free port from 8950) to the
+App Builder and to local pages, and the game points `VITE_SCENE_BASE_URL` at it while you develop — the
+GLBs are never copied into the app.
+
+### What runs when
 
 Everything the App Builder asks for falls into one of three tiers, and this computer enforces
 them itself:
 
 | Tier | What it covers | When it runs |
 |------|----------------|--------------|
-| allowed | Listing, opening and creating projects in the projects folder; reading the project and ordinary edits | Straight away |
-| scripts | Running C# or Python scripts | Only when **Allow scripts** is on for this computer in the App Builder's Unity Bridge dialog (on by default), and never with `--no-scripts` |
-| consent | Deleting, moving, renaming, building, changing project settings | Only after you approve it in the chat |
+| allowed | Listing, opening and creating projects in the projects folder; reading the project and ordinary edits; installing Blender and updating the bridge's own install; serving a Blender project's `export/` | Straight away |
+| scripts | Running C# or Python scripts | Only when **Allow scripts** is on for this computer in the App Builder's Desktop Client Bridge dialog (on by default), and never with `--no-scripts` |
+| consent | Deleting, moving, renaming, building, changing project settings; adopting a folder as a Blender project; replacing a Blender you installed; removing the bridge's Blender | Only after you approve it in the chat |
 
 The service is opt-in: `codewrx install`, `codewrx update` and the npm postinstall never start,
 pair or schedule the bridge.

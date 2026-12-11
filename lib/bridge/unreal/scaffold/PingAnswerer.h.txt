@@ -1,0 +1,38 @@
+// The companion project's ping answerer: answers the web app's demo:ping in every level.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "WebMessageTypes.h"
+#include "{{Name}}PingAnswerer.generated.h"
+
+class UWebMessageBus;
+
+/**
+ * Answers the host page's demo:ping with { pong: true }, exactly as the UnrealToolkit test project's echo actor does:
+ * a request is answered with Reply, a plain message is posted back under the same name.
+ * It lives on the game instance, beside the web message bus, so it answers in every level and survives level changes.
+ */
+UCLASS()
+class U{{Name}}PingAnswerer : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	/** Subscribes to demo:ping once the web message bus is running. */
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+	/** Unsubscribes. */
+	virtual void Deinitialize() override;
+
+private:
+	/** Answers demo:ping. */
+	void HandlePing(const FWebMessage& Message);
+
+	/** The bus the subscription was made on. */
+	TWeakObjectPtr<UWebMessageBus> Bus;
+
+	/** The demo:ping subscription, removed at Deinitialize. */
+	FWebMessageSubscription PingSubscription;
+};

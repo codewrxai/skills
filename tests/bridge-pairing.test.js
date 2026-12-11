@@ -26,7 +26,7 @@ test('claim posts the code with this computer\'s name and os, and returns the to
 });
 
 test('an unknown / used / expired code (410) is reported with the server\'s message', async () => {
-  const msg = 'That install code is not valid or has expired. Copy a fresh command from the Unity Bridge dialog.';
+  const msg = 'That install code is not valid or has expired. Copy a fresh command from the Desktop Client Bridge dialog.';
   const api = fakeApi('https://b', () => ({ status: 410, body: { message: msg } }), []);
   assert.deepEqual(await claimPairing(api, 'AAAA-BBBB', { deviceName: 'x', os: 'linux' }), { ok: false, message: msg });
   const unreachable = { server: 'https://b', post: async () => { throw new Error('ECONNREFUSED'); } };
@@ -117,6 +117,6 @@ test('ensurePaired without a code: an unpaired server is reported, nothing is po
   assert.equal(calls.length, 0);
   assert.equal(
     notPairedText('https://app.babylontoolkit.com'),
-    'Not paired with https://app.babylontoolkit.com — copy the install command from the Unity Bridge dialog in the App Builder.'
+    'Not paired with https://app.babylontoolkit.com — copy the install command from the Desktop Client Bridge dialog in the App Builder.'
   );
 });

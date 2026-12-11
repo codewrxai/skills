@@ -169,7 +169,7 @@ test('a removed device ends the loop and deletes THAT server\'s credential only'
 
   assert.deepEqual(exit, {
     reason: 'not-paired',
-    message: 'This computer is not paired with https://x — copy the install command from the Unity Bridge dialog again.',
+    message: 'This computer is not paired with https://x — copy the install command from the Desktop Client Bridge dialog again.',
   });
   assert.equal(exit.message, notPairedText('https://x'));
   assert.ok(NOT_PAIRED.startsWith('This computer is not paired with'));

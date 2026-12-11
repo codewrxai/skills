@@ -1,0 +1,19 @@
+{
+  "level": "/Game/Maps/Lvl_Start",
+  "mode": "replace",
+  "assetFolder": "/Game/Levels/Lvl_Start",
+  "cook": true,
+  "materials": {
+    "Floor": { "color": [0.08, 0.1, 0.14], "roughness": 0.85 },
+    "Accent": { "color": [0.95, 0.55, 0.18], "roughness": 0.35, "metallic": 0.2 }
+  },
+  "actors": [
+    { "type": "mesh", "name": "Floor", "mesh": "plane", "material": "Floor", "location": [0, 0, 0], "scale": [40, 40, 1] },
+    { "type": "mesh", "name": "Marker", "mesh": "cube", "material": "Accent", "location": [0, 0, 100], "scale": 2 },
+    { "type": "sun", "name": "Sun", "rotation": [-45, 35, 0], "intensity": 7, "color": [1, 0.95, 0.88] },
+    { "type": "skyLight", "name": "SkyLight" },
+    { "type": "fog", "name": "Fog", "density": 0.03, "color": [0.35, 0.48, 0.7] },
+    { "type": "camera", "name": "ViewCamera", "location": [-1400, -1400, 900], "rotation": [-25, 45, 0] },
+    { "type": "playerStart", "name": "PlayerStart", "location": [-1400, -1400, 700], "rotation": [0, 45, 0] }
+  ]
+}

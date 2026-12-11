@@ -51,6 +51,22 @@ const TIER_CASES = [
   ['unity.project list → allowed', { kind: 'unity.project', action: 'list' }, 'allowed'],
   ['unity.project open → allowed', { kind: 'unity.project', action: 'open', name: 'My Game' }, 'allowed'],
   ['unity.project create → allowed', { kind: 'unity.project', action: 'create', name: 'My Game' }, 'allowed'],
+  // plan T2 — the blender.* kinds
+  ['blender.setup status → allowed', { kind: 'blender.setup', action: 'status' }, 'allowed'],
+  ['blender.setup install → allowed', { kind: 'blender.setup', action: 'install' }, 'allowed'],
+  ['blender.setup update (own install) → allowed', { kind: 'blender.setup', action: 'update' }, 'allowed'],
+  ['blender.setup update replaceUserInstall → consent', { kind: 'blender.setup', action: 'update', replaceUserInstall: true }, 'consent'],
+  ['blender.setup install replaceUserInstall → consent', { kind: 'blender.setup', action: 'install', replaceUserInstall: true }, 'consent'],
+  ['blender.setup remove → consent', { kind: 'blender.setup', action: 'remove' }, 'consent'],
+  ['blender.setup unknown action → consent with reason', { kind: 'blender.setup', action: 'wipe' }, 'consent', { equals: 'unrecognised operation — asking first' }],
+  ['blender.project list → allowed', { kind: 'blender.project', action: 'list' }, 'allowed'],
+  ['blender.project create → allowed', { kind: 'blender.project', action: 'create', name: 'Kart' }, 'allowed'],
+  ['blender.project select → allowed', { kind: 'blender.project', action: 'select', name: 'Kart' }, 'allowed'],
+  ['blender.project adopt → consent', { kind: 'blender.project', action: 'adopt', name: 'Kart' }, 'consent'],
+  ['blender.serve start → allowed', { kind: 'blender.serve', action: 'start' }, 'allowed'],
+  ['blender.serve stop → allowed', { kind: 'blender.serve', action: 'stop' }, 'allowed'],
+  ['blender.serve status → allowed', { kind: 'blender.serve', action: 'status' }, 'allowed'],
+  ['blender.unknown → consent with reason', { kind: 'blender.unknown' }, 'consent', { equals: 'unrecognised operation — asking first' }],
 ];
 
 for (const [name, op, tier, reason] of TIER_CASES) {
@@ -116,6 +132,22 @@ const VALIDATE_CASES = [
   ["unity.project open 'A/../Kart' → sentence", { kind: 'unity.project', action: 'open', name: 'A/../Kart' }, 'sentence'],
   ["unity.project open 'a/b/c' → sentence", { kind: 'unity.project', action: 'open', name: 'a/b/c' }, 'sentence'],
   ["unity.project action 'delete' → sentence", { kind: 'unity.project', action: 'delete' }, 'sentence'],
+  // plan T2 — the blender.* kinds
+  ['blender.setup install → null', { kind: 'blender.setup', action: 'install' }, null],
+  ['blender.setup update replaceUserInstall true → null', { kind: 'blender.setup', action: 'update', replaceUserInstall: true }, null],
+  ["blender.setup action 'wipe' → sentence", { kind: 'blender.setup', action: 'wipe' }, 'sentence'],
+  ["blender.setup replaceUserInstall 'yes' → sentence", { kind: 'blender.setup', action: 'update', replaceUserInstall: 'yes' }, 'sentence'],
+  ['blender.project list → null', { kind: 'blender.project', action: 'list' }, null],
+  ["blender.project create 'Kart' → null", { kind: 'blender.project', action: 'create', name: 'Kart' }, null],
+  ['blender.project create with no name → sentence', { kind: 'blender.project', action: 'create' }, 'sentence'],
+  ["blender.project select '../x' → sentence", { kind: 'blender.project', action: 'select', name: '../x' }, 'sentence'],
+  ["blender.project create 'My Kart' (space) → sentence", { kind: 'blender.project', action: 'create', name: 'My Kart' }, 'sentence'],
+  ["blender.project adopt '1Kart' (digit first) → sentence", { kind: 'blender.project', action: 'adopt', name: '1Kart' }, 'sentence'],
+  ["blender.project action 'delete' → sentence", { kind: 'blender.project', action: 'delete' }, 'sentence'],
+  ['blender.serve start → null', { kind: 'blender.serve', action: 'start' }, null],
+  ["blender.serve action 'restart' → sentence", { kind: 'blender.serve', action: 'restart' }, 'sentence'],
+  ["blender.script outputs ['../x.glb'] → sentence", { kind: 'blender.script', source: 'x', inputs: [], outputs: ['../x.glb'], timeoutSeconds: 60 }, 'sentence'],
+  ["blender.script outputs ['export/Kart.glb'] → null", { kind: 'blender.script', source: 'x', inputs: [], outputs: ['export/Kart.glb'], timeoutSeconds: 60 }, null],
 ];
 
 for (const [name, op, expected] of VALIDATE_CASES) {
@@ -137,6 +169,28 @@ test('validateOperation: unity_project sentences are the shared ones', () => {
     validateOperation({ kind: 'unity.project', action: 'create', name: 'a/b' }),
     'The Unity project name "a/b" is not valid — use letters, numbers, spaces, dots, dashes or underscores.'
   );
+});
+
+test('validateOperation: the blender_* sentences are the shared ones', () => {
+  assert.equal(validateOperation({ kind: 'blender.setup', action: 'wipe' }), 'blender_setup action must be status, install, update or remove.');
+  assert.equal(validateOperation({ kind: 'blender.setup', action: 'update', replaceUserInstall: 'yes' }), 'blender_setup replaceUserInstall must be true or false.');
+  assert.equal(validateOperation({ kind: 'blender.project', action: 'delete' }), 'blender_project action must be list, create, adopt or select.');
+  assert.equal(
+    validateOperation({ kind: 'blender.project', action: 'create', name: 'My Kart' }),
+    'The Blender project name "My Kart" is not valid — start with a letter, then use at most 19 letters or digits.'
+  );
+  assert.equal(validateOperation({ kind: 'blender.serve', action: 'restart' }), 'blender_serve action must be start, stop or status.');
+  assert.equal(
+    validateOperation({ kind: 'blender.script', source: 'x', inputs: [], outputs: ['../x.glb'], timeoutSeconds: 60 }),
+    'outputs contains "../x.glb" — use a project-relative path (no leading /, \\, ~, drive letter or "..").'
+  );
+});
+
+test('isLongOperation: blender.setup install and update are long, status and remove are not', () => {
+  assert.equal(isLongOperation({ kind: 'blender.setup', action: 'install' }), true);
+  assert.equal(isLongOperation({ kind: 'blender.setup', action: 'update' }), true);
+  assert.equal(isLongOperation({ kind: 'blender.setup', action: 'status' }), false);
+  assert.equal(isLongOperation({ kind: 'blender.setup', action: 'remove' }), false);
 });
 
 test('isLongOperation: unity.project create and open are long, list is not', () => {

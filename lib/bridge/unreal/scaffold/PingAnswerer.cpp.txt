@@ -1,0 +1,47 @@
+#include "{{Name}}PingAnswerer.h"
+
+#include "WebMessageBus.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogPingAnswerer, Log, All);
+
+void U{{Name}}PingAnswerer::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	UWebMessageBus* MessageBus = Collection.InitializeDependency<UWebMessageBus>();
+	if (MessageBus == nullptr)
+	{
+		UE_LOG(LogPingAnswerer, Warning, TEXT("No web message bus: demo:ping stays unanswered"));
+		return;
+	}
+	Bus = MessageBus;
+	PingSubscription = MessageBus->SubscribeNative(TEXT("demo:ping"), FWebMessageNativeHandler::CreateUObject(this, &U{{Name}}PingAnswerer::HandlePing));
+	UE_LOG(LogPingAnswerer, Log, TEXT("Ping answerer listening for demo:ping"));
+}
+
+void U{{Name}}PingAnswerer::Deinitialize()
+{
+	if (UWebMessageBus* MessageBus = Bus.Get())
+	{
+		MessageBus->Unsubscribe(PingSubscription);
+	}
+	Bus.Reset();
+	Super::Deinitialize();
+}
+
+void U{{Name}}PingAnswerer::HandlePing(const FWebMessage& Message)
+{
+	UWebMessageBus* MessageBus = Bus.Get();
+	if (MessageBus == nullptr)
+	{
+		return;
+	}
+	TMap<FString, FWebMessageValue> Pong;
+	Pong.Add(TEXT("pong"), FWebMessageValue::FromBoolean(true));
+	const FWebMessageValue Answer = FWebMessageValue::FromObject(Pong);
+	if (Message.IsRequest())
+	{
+		MessageBus->Reply(Message, Answer);
+		return;
+	}
+	MessageBus->PostMessage(Message.MessageName, Answer);
+}

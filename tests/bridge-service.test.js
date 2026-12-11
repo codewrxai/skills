@@ -167,7 +167,7 @@ test('Linux: writes the exact systemd user unit, reloads and enables --now; a re
   assert.equal(
     fs.readFileSync(unit, 'utf8'),
     `[Unit]
-Description=Babylon Toolkit Unity Bridge
+Description=Babylon Toolkit Desktop Client Bridge
 After=network-online.target
 
 [Service]
@@ -210,7 +210,7 @@ test('Windows: writes the hidden Startup-folder script and starts the helper now
   assert.equal(
     fs.readFileSync(vbs, 'utf8'),
     [
-      "' Babylon Toolkit Unity Bridge - starts the Desktop Agent helper when you log in.",
+      "' Babylon Toolkit Desktop Client Bridge - starts the Desktop Agent helper when you log in.",
       "' Remove it with: codewrx bridge --uninstall-service",
       'Set shell = CreateObject("WScript.Shell")',
       `shell.Run """C:\\Program Files\\nodejs\\node.exe"" ""${script}"" ""bridge"" ""--service""", 0, False`,
@@ -353,7 +353,7 @@ test('--install-service --pair: claims the code, writes the settings, installs t
   });
   if (process.platform !== 'win32') assert.equal(fs.statSync(settingsFile).mode & 0o777, 0o600);
   assert.ok(fs.existsSync(path.join(home, 'Library', 'LaunchAgents', 'com.babylontoolkit.bridge.plist')));
-  assert.ok(lines.includes('info Unity Bridge will start automatically when you log in. Remove it with: codewrx bridge --uninstall-service'));
+  assert.ok(lines.includes('info The Desktop Client Bridge will start automatically when you log in. Remove it with: codewrx bridge --uninstall-service'));
   assert.ok(lines.some((l) => l.startsWith('info Log: ')));
 });
 
@@ -362,7 +362,7 @@ test('--install-service with a rejected code installs nothing (exit 1) and says 
   const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   const host = fakeHost(home, 'darwin');
   const { lines, logger } = capture();
-  const msg = 'That install code is not valid or has expired. Copy a fresh command from the Unity Bridge dialog.';
+  const msg = 'That install code is not valid or has expired. Copy a fresh command from the Desktop Client Bridge dialog.';
   const code = await runBridgeCli(['--install-service', '--pair', 'AAAA-BBBB', '--projects', home], {
     env: {},
     cwd: home,
@@ -410,7 +410,7 @@ test('D59: --install-service with no --projects and nothing stored refuses — n
   });
   assert.equal(code, 1);
   assert.deepEqual(lines, [
-    'error Choose your Unity projects folder: add --projects <folder> (the Unity Bridge dialog puts it in the command).',
+    'error Choose your Unity projects folder: add --projects <folder> (the Desktop Client Bridge dialog puts it in the command).',
   ]);
   assert.deepEqual(posts, []);
   assert.deepEqual(host.execs, []);
@@ -553,7 +553,7 @@ test('a plain run with no stored pairing and no --pair: the "Not paired" line, e
   });
   assert.equal(code, 1);
   assert.deepEqual(lines, [
-    'error Not paired with https://app.babylontoolkit.com — copy the install command from the Unity Bridge dialog in the App Builder.',
+    'error Not paired with https://app.babylontoolkit.com — copy the install command from the Desktop Client Bridge dialog in the App Builder.',
   ]);
 });
 
@@ -593,9 +593,9 @@ test('--service: every App Builder revoked → each loop stops, credentials remo
   });
   assert.equal(code, 0);
   assert.deepEqual(readSettings(settingsFile).servers, []);
-  assert.ok(lines.includes('error This computer is not paired with https://a.example — copy the install command from the Unity Bridge dialog again.'));
-  assert.ok(lines.includes('error This computer is not paired with http://localhost:5173 — copy the install command from the Unity Bridge dialog again.'));
-  assert.ok(lines.includes('info No App Builder is left to serve; the Unity Bridge service is exiting.'));
+  assert.ok(lines.includes('error This computer is not paired with https://a.example — copy the install command from the Desktop Client Bridge dialog again.'));
+  assert.ok(lines.includes('error This computer is not paired with http://localhost:5173 — copy the install command from the Desktop Client Bridge dialog again.'));
+  assert.ok(lines.includes('info No App Builder is left to serve; the Desktop Client Bridge service is exiting.'));
   assert.equal(fs.existsSync(path.join(home, 'bridge.pid')), false);
 });
 

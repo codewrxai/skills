@@ -137,7 +137,7 @@ test('D58: Allow scripts off → refused with the dialog sentence; Blender never
   const { calls, refused } = await run(t, {}, { extra: { allowScripts: false } });
   assert.equal(
     refused.reason,
-    'Scripts are off for this computer — the user can turn on Allow scripts in the Unity Bridge dialog (the cube icon in the App Builder).'
+    'Scripts are off for this computer — the user can turn on Allow scripts in the Desktop Client Bridge dialog (the cube icon in the App Builder).'
   );
   assert.equal(refused.reason, SCRIPTS_OFF);
   assert.equal(calls.length, 0);
@@ -146,7 +146,7 @@ test('D58: Allow scripts off → refused with the dialog sentence; Blender never
 test('D58: --no-scripts → its own sentence, even with Allow scripts on; Blender never runs', async (t) => {
   for (const allowScripts of [true, false]) {
     const { calls, refused } = await run(t, {}, { extra: { allowScripts }, noScripts: true });
-    assert.equal(refused.reason, 'Scripts are disabled on this computer (--no-scripts) — the Allow scripts switch has no effect; the user must re-run the install command from the Unity Bridge dialog without --no-scripts.');
+    assert.equal(refused.reason, 'Scripts are disabled on this computer (--no-scripts) — the Allow scripts switch has no effect; the user must re-run the install command from the Desktop Client Bridge dialog without --no-scripts.');
     assert.equal(refused.reason, SCRIPTS_DISABLED_LOCALLY);
     assert.equal(calls.length, 0);
   }
@@ -159,10 +159,10 @@ test('D58 control: Allow scripts on and no --no-scripts → Blender runs', async
   assert.equal(final.result.ok, true);
 });
 
-test('no Blender → refused with the --blender hint', async (t) => {
+test('no Blender → refused with the blender.setup install hint', async (t) => {
   const { calls, refused } = await run(t, {}, { blender: null });
   assert.equal(refused.reason, NO_BLENDER);
-  assert.ok(refused.reason.includes('--blender'));
+  assert.ok(refused.reason.includes('blender.setup install'));
   assert.equal(calls.length, 0);
 });
 
@@ -176,9 +176,9 @@ test('discoverBlender: an explicit path comes first; its version is the number f
   const dir = scratch(t);
   const exe = path.join(dir, 'blender');
   fs.writeFileSync(exe, '');
-  const exec = (file, args) => (args[0] === '--version' ? 'Blender 4.2.1\n\tbuild date: x\n' : undefined);
-  assert.deepEqual(discoverBlender({ explicit: exe, platform: 'linux', env: {}, exec }), { path: exe, version: '4.2.1' });
-  assert.equal(discoverBlender({ platform: 'linux', env: {}, exec }), undefined);
+  const exec = (file, args) => (args[0] === '--version' ? 'Blender 5.3.1\n\tbuild date: x\n' : undefined);
+  assert.deepEqual(discoverBlender({ explicit: exe, platform: 'linux', env: {}, home: dir, exec }), { path: exe, version: '5.3.1', usable: true, managed: false });
+  assert.equal(discoverBlender({ platform: 'linux', env: {}, home: dir, exec }), undefined);
 });
 
 test('a ../../Assets jobId never reaches runProcess and deletes nothing', async (t) => {

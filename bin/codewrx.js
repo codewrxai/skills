@@ -26,6 +26,8 @@ Commands
   doctor       Verify the install; prints INSTALL OK or INSTALL FAILED
   targets      List the available targets and their paths
   bridge       Connect this computer to the App Builder (Unity/Blender); see codewrx bridge --help
+  unreal       Companion Unreal projects: create, editor (MCP), package, serve; see codewrx unreal --help
+  blender      The bridge's Blender (5.3+): status, install, update, remove; see codewrx blender --help
   diskinfo     Show where your disk space is going (read-only); see codewrx diskinfo --help
   kill         Free ports / stop processes, or list listening ports; see codewrx kill --help
 
@@ -53,7 +55,8 @@ Examples
   codewrx diskinfo
   codewrx kill --port 4444
   codewrx kill --list
-  codewrx bridge --install-service --pair <code from the Unity Bridge dialog>
+  codewrx bridge --install-service --pair <code from the Desktop Client Bridge dialog>
+  codewrx unreal create MyGame
 `;
 
 function parseArgs(argv) {
@@ -298,6 +301,18 @@ function targetsJson(mode, projectRoot) {
   });
 }
 
+/**
+ * The doctor's Blender phrase: path, version, usable (or why not) and whether the bridge installed it.
+ * @param {{ path: string, version: string, usable: boolean, managed: boolean, reason?: string }|null} blender
+ * @returns {string}
+ */
+function blenderDoctorText(blender) {
+  if (!blender) return 'Blender not found (run codewrx blender install)';
+  const usability = blender.usable ? 'usable' : `not usable — ${blender.reason}`;
+  const owner = blender.managed ? 'bridge-managed' : 'not bridge-managed';
+  return `Blender ${blender.version} at ${blender.path} (${usability}; ${owner})`;
+}
+
 function printTargets(mode) {
   console.log('');
   for (const t of TARGETS) {
@@ -315,6 +330,20 @@ function main() {
   if (process.argv[2] === 'bridge') {
     require('../lib/bridge/cli')
       .runBridgeCli(process.argv.slice(3))
+      .then((code) => process.exit(code), (error) => { console.error(error.message); process.exit(1); });
+    return;
+  }
+
+  if (process.argv[2] === 'unreal') {
+    require('../lib/bridge/unreal/local-cli')
+      .runUnrealCli(process.argv.slice(3))
+      .then((code) => process.exit(code), (error) => { console.error(error.message); process.exit(1); });
+    return;
+  }
+
+  if (process.argv[2] === 'blender') {
+    require('../lib/bridge/blender/local-cli')
+      .runBlenderCli(process.argv.slice(3))
       .then((code) => process.exit(code), (error) => { console.error(error.message); process.exit(1); });
     return;
   }
@@ -459,14 +488,12 @@ function main() {
           console.log(
             result.bridge.paired
               ? `  bridge  paired with ${result.bridge.servers.join(', ')}`
-              : '  bridge  not paired (copy the install command from the Unity Bridge dialog in the App Builder)'
+              : '  bridge  not paired (copy the install command from the Desktop Client Bridge dialog in the App Builder)'
           );
           console.log(
             `  bridge  service: ${result.bridge.service}${result.bridge.serviceRunning === true ? ' (running)' : result.bridge.serviceRunning === false ? ' (not running)' : ''}`
           );
-          console.log(
-            `  bridge  unity CLI ${result.bridge.unityCli ? 'found' : 'not found'}; ${result.bridge.blender ? 'Blender ' + result.bridge.blender : 'Blender not found'}`
-          );
+          console.log(`  bridge  unity CLI ${result.bridge.unityCli ? 'found' : 'not found'}; ${blenderDoctorText(result.bridge.blender)}`);
         }
         process.exit(result.ok ? 0 : 1);
         break;
