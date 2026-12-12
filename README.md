@@ -1,4 +1,4 @@
-CODEWRX: Bolt Desktop Agent (1.0.5)
+CODEWRX: Bolt Desktop Agent (1.0.8)
 
 The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 

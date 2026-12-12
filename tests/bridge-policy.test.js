@@ -67,6 +67,31 @@ const TIER_CASES = [
   ['blender.serve stop → allowed', { kind: 'blender.serve', action: 'stop' }, 'allowed'],
   ['blender.serve status → allowed', { kind: 'blender.serve', action: 'status' }, 'allowed'],
   ['blender.unknown → consent with reason', { kind: 'blender.unknown' }, 'consent', { equals: 'unrecognised operation — asking first' }],
+  // headless-unreal-control T2 — the Shared contract's tier rows (T5 copies them into tiers.spec.ts)
+  [
+    'unreal.project adopt → consent with reason',
+    { kind: 'unreal.project', action: 'adopt', path: '/Users/me/Game/Game.uproject' },
+    'consent',
+    { equals: 'adopting a project made outside the Desktop Client Bridge — asking first' },
+  ],
+  [
+    'unreal.project build_level overwrite → consent with reason',
+    { kind: 'unreal.project', action: 'build_level', scene: { level: '/Game/Maps/Lvl_Arena', mode: 'replace' }, overwrite: true },
+    'consent',
+    { equals: 'replacing a level that already exists — asking first' },
+  ],
+  ['unreal.project build_level → allowed', { kind: 'unreal.project', action: 'build_level', scene: { level: '/Game/Maps/Lvl_Arena' } }, 'allowed'],
+  ['unreal.project run_script → scripts', { kind: 'unreal.project', action: 'run_script', source: 'print(1)' }, 'scripts'],
+  [
+    'unreal.editor takeover → consent with reason',
+    { kind: 'unreal.editor', action: 'takeover', name: 'AgentDemo' },
+    'consent',
+    { equals: 'taking over an Unreal Editor the user opened — asking first' },
+  ],
+  ['unreal.editor status → allowed', { kind: 'unreal.editor', action: 'status' }, 'allowed'],
+  ['unreal.editor start → allowed', { kind: 'unreal.editor', action: 'start', window: 'hidden' }, 'allowed'],
+  ['unreal.editor stop → allowed', { kind: 'unreal.editor', action: 'stop' }, 'allowed'],
+  ['unreal.editor switch → allowed', { kind: 'unreal.editor', action: 'switch', window: 'visible' }, 'allowed'],
 ];
 
 for (const [name, op, tier, reason] of TIER_CASES) {
@@ -184,6 +209,51 @@ test('validateOperation: the blender_* sentences are the shared ones', () => {
     validateOperation({ kind: 'blender.script', source: 'x', inputs: [], outputs: ['../x.glb'], timeoutSeconds: 60 }),
     'outputs contains "../x.glb" — use a project-relative path (no leading /, \\, ~, drive letter or "..").'
   );
+});
+
+// headless-unreal-control T2 — the Shared contract's validation sentences (identical in the app's validate.ts)
+test('validateOperation: the headless Unreal sentences are the shared ones', () => {
+  const level = { level: '/Game/Maps/Lvl_Arena' };
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'delete' }), 'unreal_project action must be list, status, create, open, adopt, origins, build_level or run_script.');
+  const needsLevel = 'unreal_project build_level needs a scene object whose "level" is a /Game/ path, e.g. "/Game/Maps/Lvl_Arena".';
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'build_level' }), needsLevel);
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'build_level', scene: { level: '/Engine/Maps/X' } }), needsLevel);
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'build_level', scene: [level] }), needsLevel);
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'build_level', scene: { ...level, mode: 'merge' } }), 'unreal_project build_level scene mode must be replace or edit.');
+  assert.equal(
+    validateOperation({ kind: 'unreal.project', action: 'build_level', scene: { ...level, notes: 'x'.repeat(200_000) } }),
+    'unreal_project build_level scene must be at most 200000 characters of JSON.'
+  );
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'build_level', scene: { ...level, mode: 'edit' }, overwrite: true }), null);
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'run_script', source: '' }), 'The script source is empty — pass the full script text.');
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'run_script', source: 'x'.repeat(200_001) }), 'The script source is 200001 characters; the limit is 200000.');
+  const timeoutSentence = 'The Unreal script timeoutSeconds must be a whole number between 10 and 3600.';
+  for (const timeoutSeconds of [9, 3601, 12.5, '60']) {
+    assert.equal(validateOperation({ kind: 'unreal.project', action: 'run_script', source: 'print(1)', timeoutSeconds }), timeoutSentence, String(timeoutSeconds));
+  }
+  assert.equal(validateOperation({ kind: 'unreal.project', action: 'run_script', source: 'print(1)', timeoutSeconds: 600 }), null);
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'restart' }), 'unreal_editor action must be status, start, stop, switch or takeover.');
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'start', window: 'fullscreen' }), 'unreal_editor window must be hidden or visible.');
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'switch', window: 'fullscreen' }), 'unreal_editor window must be hidden or visible.');
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'switch' }), 'unreal_editor switch needs window "hidden" or "visible".');
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'start' }), null);
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'takeover', path: 'Game/Game.uproject' }), 'unreal_editor takeover path must be the absolute path of a .uproject file.');
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'takeover', path: '/Users/me/Game/Config' }), 'unreal_editor takeover path must be the absolute path of a .uproject file.');
+  const nameSentence = 'unreal_editor takeover name must be the project name the bridge status lists.';
+  for (const name of ['', 'a'.repeat(65), 'Games/Game', 'Games\\Game']) {
+    assert.equal(validateOperation({ kind: 'unreal.editor', action: 'takeover', name }), nameSentence, name);
+  }
+  assert.equal(validateOperation({ kind: 'unreal.editor', action: 'takeover', name: 'AgentDemo', path: 'C:\\Games\\AgentDemo\\AgentDemo.uproject' }), null);
+});
+
+test('isLongOperation: the headless Unreal actions and the editor start, switch and takeover are long', () => {
+  assert.equal(isLongOperation({ kind: 'unreal.project', action: 'build_level', scene: { level: '/Game/Maps/Lvl_Arena' } }), true);
+  assert.equal(isLongOperation({ kind: 'unreal.project', action: 'run_script', source: 'print(1)' }), true);
+  assert.equal(isLongOperation({ kind: 'unreal.project', action: 'create', name: 'Game' }), true);
+  assert.equal(isLongOperation({ kind: 'unreal.project', action: 'adopt', path: '/a/A.uproject' }), true);
+  assert.equal(isLongOperation({ kind: 'unreal.project', action: 'status' }), false);
+  for (const action of ['start', 'switch', 'takeover']) assert.equal(isLongOperation({ kind: 'unreal.editor', action }), true, action);
+  for (const action of ['status', 'stop']) assert.equal(isLongOperation({ kind: 'unreal.editor', action }), false, action);
 });
 
 test('isLongOperation: blender.setup install and update are long, status and remove are not', () => {

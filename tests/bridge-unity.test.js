@@ -805,8 +805,8 @@ test('hello (protocol 3): projectsDir is the folder NAME only — no absolute pa
     helperVersion: '9.9.9',
     os: 'darwin',
   })();
-  assert.equal(BRIDGE_PROTOCOL_VERSION, 3);
-  assert.equal(hello.protocol, 3);
+  assert.equal(BRIDGE_PROTOCOL_VERSION, 4);
+  assert.equal(hello.protocol, 4);
   assert.deepEqual(hello.unrealEngines, [], 'no Unreal sources → an empty engine list');
   assert.deepEqual(hello.unrealProjects, []);
   assert.equal(hello.projectsDir, 'My Unity Projects');
