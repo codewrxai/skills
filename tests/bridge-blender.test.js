@@ -28,8 +28,7 @@ const quietLog = { op: () => {} };
 /** @param {any} op @param {any} [extra] */
 const dispatchOf = (op, extra = {}) => ({
   jobId: 'job1',
-  op: { kind: 'blender.script', source: 'print(1)', inputs: [], outputs: [], timeoutSeconds: 60, ...op },
- 
+  op: { kind: 'blender.script', target: { engine: 'unity', project: 'P' }, source: 'print(1)', inputs: [], outputs: [], timeoutSeconds: 60, ...op },
   allowScripts: true,
   consentGranted: false,
   ...extra,
@@ -40,6 +39,7 @@ async function run(t, op, { answer, blender = BLENDER, P = project(t), extra, no
   const events = [];
   await executeBlender(dispatchOf(op, extra), {
     project: P,
+    engine: 'unity',
     blender,
     noScripts,
     emit: async (e) => void events.push(e),

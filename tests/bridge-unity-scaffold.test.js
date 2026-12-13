@@ -137,17 +137,18 @@ function label(c) {
     if (code.includes('new[]{')) return 'eval packages-registered';
     if (code.includes('Assembly.FullName')) return 'eval exporter-assembly';
     if (code.includes('IsPro')) return 'eval verify';
+    if (code === 'return "READY";') return 'eval runs-code?';
   }
   return a.join(' ');
 }
 
-async function create(t, { name = 'ScaffoldCheck', fake = fakeScaffold(), folder = scratch(t), allowScripts = true } = {}) {
+async function create(t, { name = 'ScaffoldCheck', fake = fakeScaffold(), folder = scratch(t), allowScripts = true, babylonToolkit } = {}) {
   const workspace = createWorkspace({ projectsDir: folder });
   const events = [];
   const scaffoldCalls = [];
   let clock = 0;
   await executeUnityProject(
-    { jobId: 'job1', op: { kind: 'unity.project', action: 'create', name }, allowScripts, consentGranted: false },
+    { jobId: 'job1', op: { kind: 'unity.project', action: 'create', name, babylonToolkit }, allowScripts, consentGranted: false },
     {
       workspace,
       cli: CLI,
@@ -175,7 +176,7 @@ async function create(t, { name = 'ScaffoldCheck', fake = fakeScaffold(), folder
   };
 }
 
-test('create: the full scaffold in the Agent Reference order — git first, glTF before the toolkit, current only at the end', async (t) => {
+test('create: the full scaffold in the Agent Reference order — git first, glTF before the toolkit, and the result names the project', async (t) => {
   const r = await create(t);
   assert.deepEqual(r.labels, [
     'git --version',
@@ -220,7 +221,7 @@ test('create: the full scaffold in the Agent Reference order — git first, glTF
   assert.match(r.final.result.text, /^Added the Unity Pipeline package \(com\.unity\.pipeline\) to "ScaffoldCheck"/);
   assert.match(r.final.result.text, /Created the Unity project "ScaffoldCheck" with Unity 6000\.5\.10f1/);
   assert.match(r.final.result.text, /npm install: TypeScript installed/);
-  assert.equal(r.workspace.current().name, 'ScaffoldCheck');
+  assert.equal(r.final.result.project, 'ScaffoldCheck');
   assert.deepEqual(r.scaffoldCalls, [[true, r.root], [false, r.root]]);
 });
 
@@ -232,15 +233,15 @@ test('D58: create with Allow scripts OFF still runs the helper\'s own scaffold s
   assert.equal(r.labels.at(-1), 'eval verify');
   assert.equal(r.progress.length, 10);
   assert.equal(r.final.result.ok, true);
-  assert.equal(r.workspace.current().name, 'ScaffoldCheck');
+  assert.equal(r.final.result.project, 'ScaffoldCheck');
 });
 
 test('D58 control: a MODEL-supplied unity_run_script with Allow scripts OFF is refused and nothing runs', async (t) => {
-  const { root } = await create(t, { allowScripts: true }); // a real current project to run it against
+  const { root } = await create(t, { allowScripts: true }); // a real project to run it against
   const events = [];
   const calls = [];
   await executeUnity(
-    { jobId: 'job_s', op: { kind: 'unity.script', source: 'class A { static void Run() {} }', entry: 'A.Run' }, allowScripts: false, consentGranted: false },
+    { jobId: 'job_s', op: { kind: 'unity.script', target: { engine: 'unity', project: 'ScaffoldCheck' }, source: 'class A { static void Run() {} }', entry: 'A.Run' }, allowScripts: false, consentGranted: false },
     {
       project: { root, name: 'ScaffoldCheck' },
       cli: CLI,
@@ -260,10 +261,9 @@ test('create: git missing → refused before anything runs; nothing is created',
   assert.deepEqual(r.labels, ['git --version']);
   assert.equal(r.events.some((e) => e.type === 'started'), false);
   assert.equal(fs.existsSync(r.root), false);
-  assert.equal(r.workspace.current(), undefined);
 });
 
-test('create: package status "failed" on the toolkit package → the job fails naming step 5; nothing after it runs; not current', async (t) => {
+test('create: package status "failed" on the toolkit package → the job fails naming step 5; nothing after it runs; the project left behind can still be named', async (t) => {
   let adds = 0;
   const fake = fakeScaffold({
     overrides: (args) => {
@@ -281,7 +281,7 @@ test('create: package status "failed" on the toolkit package → the job fails n
   assert.equal(r.labels.includes('eval exporter-compiled?'), false);
   assert.equal(r.labels.some((l) => l.startsWith('eval --file')), false);
   assert.equal(r.calls.some((c) => c.file === NPM.file), false);
-  assert.equal(r.workspace.current(), undefined, 'a failed create never becomes current');
+  assert.equal(r.final.result.project, 'ScaffoldCheck');
   assert.equal(fs.existsSync(r.root), true, 'the project is never deleted');
   assert.deepEqual(r.scaffoldCalls.at(-1), [false, r.root]);
 });
@@ -292,7 +292,6 @@ test('create: the exporter never compiles → step 6 fails after its 15 min boun
   });
   const r = await create(t, { fake });
   assert.match(r.final.result.text, /Step 6\/10 \(Babylon Toolkit exporter compile\) failed: The exporter compile timed out after 15m00s\./);
-  assert.equal(r.workspace.current(), undefined);
 });
 
 test('create: no package.json after the bootstrap → npm install is skipped (never run) and the create still succeeds', async (t) => {
@@ -326,13 +325,79 @@ test('create: a Pipeline without package add → Client.Add through eval, glTF f
   assert.equal(r.final.result.ok, true);
 });
 
-test('create: a projects create that fails → step 1 named, nothing created, not current', async (t) => {
+test('create: a projects create that fails → step 1 named, nothing created, and no project named', async (t) => {
   const fake = fakeScaffold({
     overrides: (args) => (args[0] === 'projects' ? { code: 1, stdout: bad('No Unity Editor is installed.') } : undefined),
   });
   const r = await create(t, { fake });
   assert.equal(r.final.result.text, 'Step 1/10 (unity projects create) failed: No Unity Editor is installed. Nothing was created.');
-  assert.equal(r.workspace.current(), undefined);
+  assert.equal('project' in r.final.result, false);
+});
+
+/** A fake Unity on a computer without git, so any step that needs git would show. */
+const withoutGit = (overrides = () => undefined) =>
+  fakeScaffold({ overrides: (args, file) => (file === 'git' ? { code: null, stderr: 'spawn git ENOENT' } : overrides(args, file)) });
+
+test('create with babylonToolkit false: a plain Unity project — no git, no Toolkit or glTF package, no bootstrap, no npm', async (t) => {
+  const r = await create(t, { babylonToolkit: false, fake: withoutGit() });
+  assert.deepEqual(r.labels, [
+    'unity projects create ScaffoldCheck',
+    'unity pipeline install',
+    'unity status',
+    'unity open (detached=true)',
+    'unity status',
+    'unity editor status',
+    'eval runs-code?',
+    'eval --file bt-newscene.cs',
+    'unity pipeline editors',
+  ]);
+  assert.deepEqual(
+    r.progress.map((line) => line.split(' ')[0]),
+    ['1/5', '2/5', '3/5', '4/5', '5/5']
+  );
+  const { ok: succeeded, text, project } = r.final.result;
+  assert.equal(succeeded, true, text);
+  assert.equal(project, 'ScaffoldCheck');
+  assert.match(text, /^Added the Unity Pipeline package/);
+  assert.match(text, /Created the plain Unity project "ScaffoldCheck" with Unity 6000\.5\.10f1, without the Babylon Toolkit,/);
+  assert.match(text, /add the Unity web message package \(com\.codewrx\.webmessagebus\) as the Agent Reference's Unity Engine document says\.$/);
+  assert.doesNotMatch(text, /unitygltf|com\.babylontoolkit|npm|bt_export_level/);
+  const manifest = JSON.parse(fs.readFileSync(path.join(r.root, 'Packages', 'manifest.json'), 'utf8'));
+  assert.deepEqual(Object.keys(manifest.dependencies), ['com.unity.pipeline']);
+  assert.deepEqual(r.scaffoldCalls, [[true, r.root], [false, r.root]]);
+});
+
+test('create with babylonToolkit true is the same create as without the field', async (t) => {
+  const named = await create(t, { babylonToolkit: true });
+  const absent = await create(t);
+  assert.equal(named.final.result.ok, true);
+  assert.deepEqual(named.labels, absent.labels);
+});
+
+test('create of a plain project waits until a new Editor runs code before it makes the scene', async (t) => {
+  let refusals = 2;
+  const fake = withoutGit((args) => {
+    if (args[2] !== 'return "READY";' || refusals === 0) return undefined;
+    refusals -= 1;
+    return { code: 1, stdout: bad('Server Busy') };
+  });
+  const r = await create(t, { babylonToolkit: false, fake });
+  assert.equal(r.labels.filter((name) => name === 'eval runs-code?').length, 3);
+  assert.equal(r.labels.filter((name) => name === 'eval --file bt-newscene.cs').length, 1);
+  assert.equal(r.final.result.ok, true);
+});
+
+test('create of a plain project that fails names its own step, keeps the project and can still name it', async (t) => {
+  const fake = withoutGit((args) =>
+    args[1] === 'script eval' && evalFileOf(args) === NEWSCENE_CS ? { code: 1, stdout: bad('the scene could not be saved') } : undefined
+  );
+  const r = await create(t, { babylonToolkit: false, fake });
+  assert.equal(r.final.result.ok, false);
+  assert.match(r.final.result.text, /Step 4\/5 \(starter scene\) failed: .*the scene could not be saved/);
+  assert.match(r.final.result.text, /was left in the projects folder .* nothing was deleted/);
+  assert.equal(r.final.result.project, 'ScaffoldCheck');
+  assert.equal(fs.existsSync(r.root), true);
+  assert.equal(r.labels.includes('unity pipeline editors'), false);
 });
 
 test('open of an existing project still only ensures the Pipeline package and reports the missing Toolkit packages', async (t) => {
@@ -352,9 +417,10 @@ test('open of an existing project still only ensures the Pipeline package and re
     );
   await openIt();
   assert.deepEqual(fake.calls.map(label), ['unity pipeline install', 'unity status', 'unity open (detached=true)', 'unity status', 'unity editor status']);
-  const text = events.find((e) => e.type === 'final').result.text;
-  assert.match(text, /missing: org\.khronos\.unitygltf, com\.babylontoolkit\.editor/);
-  assert.equal(workspace.current().name, 'Existing');
+  const { text, project } = events.find((e) => e.type === 'final').result;
+  assert.match(text, /If this is a BabylonJS project, it needs the Babylon Toolkit packages \(missing: org\.khronos\.unitygltf, com\.babylontoolkit\.editor\)/);
+  assert.match(text, /A Unity Engine \(web\) project must not have them\./);
+  assert.equal(project, 'Existing');
 
   // control: with both toolkit packages in the manifest, nothing is reported missing
   const manifest = path.join(dir, 'Packages', 'manifest.json');

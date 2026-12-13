@@ -372,7 +372,7 @@ test('--install-service with a rejected code installs nothing (exit 1) and says 
     makeApi: (server) => ({ server, post: async () => ({ status: 410, body: { message: msg } }) }),
   });
   assert.equal(code, 1);
-  assert.ok(lines.includes(`error Could not pair with https://app.babylontoolkit.com: ${msg}`));
+  assert.ok(lines.includes(`error Could not pair with https://codewrx.ai: ${msg}`));
   assert.equal(fs.existsSync(path.join(home, 'Library', 'LaunchAgents', 'com.babylontoolkit.bridge.plist')), false);
   assert.equal(host.execs.length, 0);
   assert.equal(fs.existsSync(settingsFile), false);
@@ -393,7 +393,7 @@ function claimingApi(posts) {
 
 const PLIST = (home) => path.join(home, 'Library', 'LaunchAgents', 'com.babylontoolkit.bridge.plist');
 
-test('D59: --install-service with no --projects and nothing stored refuses — nothing claimed, nothing installed', async (t) => {
+test('open-anywhere: --install-service with no --projects and nothing stored installs with the default folders', async (t) => {
   const home = scratchHome(t);
   makeUnityFolder(home, 'Game'); // even inside a folder of Unity projects, the cwd is never guessed
   const settingsFile = path.join(home, '.codewrx', 'bridge.json');
@@ -407,15 +407,17 @@ test('D59: --install-service with no --projects and nothing stored refuses — n
     logger,
     serviceDeps: host.deps,
     makeApi: claimingApi(posts),
+    home,
   });
-  assert.equal(code, 1);
-  assert.deepEqual(lines, [
-    'error Choose your Unity projects folder: add --projects <folder> (the Desktop Client Bridge dialog puts it in the command).',
-  ]);
-  assert.deepEqual(posts, []);
-  assert.deepEqual(host.execs, []);
-  assert.equal(fs.existsSync(PLIST(home)), false);
-  assert.equal(fs.existsSync(settingsFile), false);
+  assert.equal(code, 0, lines.join('\n'));
+  assert.deepEqual(readSettings(settingsFile).projects, [], 'no folder stored, none guessed');
+  assert.equal(posts.length, 1, 'the install code was claimed');
+  assert.ok(fs.existsSync(PLIST(home)), 'the service is installed');
+  const documents = path.join(home, 'Documents');
+  assert.ok(lines.some((line) => line.startsWith(`info Unity projects folder: ${path.join(documents, 'Unity Projects')}`)), lines.join('\n'));
+  const defaultsLine = lines.find((line) => line.startsWith('info New Unreal projects go in'));
+  assert.ok(defaultsLine && defaultsLine.includes(path.join(documents, 'Unreal Projects')) && defaultsLine.includes(path.join(documents, 'Blender Projects')), lines.join('\n'));
+  assert.equal(fs.existsSync(documents), false, 'a default folder is created by the first create, not by the install');
 });
 
 test('D59: a --projects folder that does not exist is created and reported, then stored', async (t) => {
@@ -483,14 +485,14 @@ test('D59: a --projects path that is a FILE is refused, naming it — nothing cl
   assert.equal(fs.existsSync(settingsFile), false);
 });
 
-test('D59 control: a reinstall without --projects keeps the stored folders (and the stored --unity projects)', async (t) => {
+test('a reinstall without --projects forgets the stored folder, so new projects go to the defaults; the stored --unity projects stay', async (t) => {
   const home = scratchHome(t);
-  const stored = path.join(home, 'Stored Projects');
-  fs.mkdirSync(stored);
+  const stored = path.join(home, 'App Builder', 'Unity');
+  makeUnityFolder(stored, 'Old Game');
   const extra = makeUnityFolder(home, 'Extra');
   const settingsFile = path.join(home, '.codewrx', 'bridge.json');
   writeSettings(
-    { servers: [{ server: 'https://app.babylontoolkit.com', deviceId: 'd1', token: 't1' }], projects: [stored], unity: [extra], noScripts: false },
+    { servers: [{ server: 'https://codewrx.ai', deviceId: 'd1', token: 't1' }], projects: [stored], unity: [extra], noScripts: false },
     settingsFile
   );
   const elsewhere = path.join(home, 'elsewhere');
@@ -503,24 +505,33 @@ test('D59 control: a reinstall without --projects keeps the stored folders (and 
     logger,
     serviceDeps: fakeHost(home, 'darwin').deps,
     makeApi: claimingApi([]),
+    home,
   });
   assert.equal(code, 0, lines.join('\n'));
   const after = readSettings(settingsFile);
-  assert.deepEqual(after.projects, [stored]);
+  assert.deepEqual(after.projects, []);
   assert.deepEqual(after.unity, [extra]);
-  assert.ok(lines.includes(`info Unity projects folder: ${stored}`), lines.join('\n'));
+  assert.ok(!lines.some((line) => line.includes(stored)), lines.join('\n'));
+  assert.deepEqual(fs.readdirSync(path.join(home, 'App Builder')), ['Unity'], 'nothing is created beside the old folder');
 });
 
-test('D59 control: a foreground run without --install-service keeps the cwd default', async (t) => {
+test('a foreground run without --projects uses the Unity Hub folder too, and serves the Unity project it runs in', async (t) => {
   const home = scratchHome(t);
   const settingsFile = path.join(home, '.codewrx', 'bridge.json');
-  writeSettings({ servers: [{ server: 'https://app.babylontoolkit.com', deviceId: 'd1', token: 't1' }], projects: [], unity: [], noScripts: false }, settingsFile);
+  writeSettings({ servers: [{ server: 'https://codewrx.ai', deviceId: 'd1', token: 't1' }], projects: [], unity: [], noScripts: false }, settingsFile);
+  const hubFolder = path.join(home, 'Hub Projects');
+  const hubSettings = path.join(home, 'Library', 'Application Support', 'UnityHub');
+  fs.mkdirSync(hubSettings, { recursive: true });
+  fs.writeFileSync(path.join(hubSettings, 'projectDir.json'), JSON.stringify({ directoryPath: hubFolder }));
+  const here = makeUnityFolder(home, 'Here');
   const calls = [];
   const controller = new AbortController();
   const { logger } = capture();
   const code = await runBridgeCli([], {
     env: {},
-    cwd: home,
+    cwd: here,
+    home,
+    platform: 'darwin',
     settingsFile,
     logger,
     signal: controller.signal,
@@ -536,8 +547,9 @@ test('D59 control: a foreground run without --install-service keeps the cwd defa
   });
   assert.equal(code, 0);
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].projectsDir, []);
-  assert.equal(calls[0].cwd, home);
+  assert.deepEqual(calls[0].projectsDir, [hubFolder]);
+  assert.deepEqual(calls[0].unityPaths, [here]);
+  assert.equal(fs.existsSync(hubFolder), false, 'nothing is created before the first create');
 });
 
 test('a plain run with no stored pairing and no --pair: the "Not paired" line, exit 1, nothing posted', async (t) => {
@@ -553,7 +565,7 @@ test('a plain run with no stored pairing and no --pair: the "Not paired" line, e
   });
   assert.equal(code, 1);
   assert.deepEqual(lines, [
-    'error Not paired with https://app.babylontoolkit.com — copy the install command from the Desktop Client Bridge dialog in the App Builder.',
+    'error Not paired with https://codewrx.ai — copy the install command from the Desktop Client Bridge dialog in the App Builder.',
   ]);
 });
 

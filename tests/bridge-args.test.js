@@ -15,16 +15,16 @@ test('collects repeated --unity paths', () => {
 test('without --server or BTK_BRIDGE_SERVER the production App Builder is the default (D55)', () => {
   const a = parseBridgeArgs([], {});
   assert.deepEqual(a.errors, []);
-  assert.equal(DEFAULT_SERVER, 'https://app.babylontoolkit.com');
+  assert.equal(DEFAULT_SERVER, 'https://codewrx.ai');
   assert.deepEqual(a.servers, [DEFAULT_SERVER]);
   assert.equal(a.server, DEFAULT_SERVER);
   assert.equal(a.serverExplicit, false);
 });
 
 test('--server is repeatable (several App Builders), de-duplicated, and each must be HTTPS or localhost', () => {
-  const a = parseBridgeArgs(['--server', 'http://localhost:5173/', '--server', 'https://app.babylontoolkit.com', '--server', 'http://localhost:5173'], {});
+  const a = parseBridgeArgs(['--server', 'http://localhost:5173/', '--server', 'https://codewrx.ai', '--server', 'http://localhost:5173'], {});
   assert.deepEqual(a.errors, []);
-  assert.deepEqual(a.servers, ['http://localhost:5173', 'https://app.babylontoolkit.com']);
+  assert.deepEqual(a.servers, ['http://localhost:5173', 'https://codewrx.ai']);
   assert.equal(a.serverExplicit, true);
   const bad = parseBridgeArgs(['--server', 'https://ok.example', '--server', 'http://evil.com'], {});
   assert.deepEqual(bad.errors, ['refusing a non-HTTPS server: http://evil.com']);

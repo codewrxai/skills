@@ -6,12 +6,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { executeUnity, executeUnityProject, CANCELLED, NO_PROJECT } = require('../lib/bridge/unity/ops');
+const { executeUnity, executeUnityProject, CANCELLED } = require('../lib/bridge/unity/ops');
+const { CONSENT_MISSING } = require('../lib/bridge/unity/guard');
 const { resolveProjectPath, SCRIPTS_OFF, SCRIPTS_DISABLED_LOCALLY } = require('../lib/bridge/unity/guard');
 const { discoverUnity, probeDevServer, createWorkspace, UNKNOWN_COMMAND_MEMORY_MS } = require('../lib/bridge/unity/discover');
 const { createAutomation, MAX_LOGGED_REASON } = require('../lib/bridge/unity/automation');
-const { makeExecuteDispatch, makeHello, makeDevServerProbe, NO_SCRIPT_PROJECT } = require('../lib/bridge/cli');
+const { makeExecuteDispatch, makeHello, makeDevServerProbe } = require('../lib/bridge/cli');
 const { BRIDGE_PROTOCOL_VERSION } = require('../lib/bridge/protocol');
+const { targetEnginesOf } = require('../lib/bridge/policy');
+const { TARGET_MISSING } = require('../lib/bridge/targets');
 
 function scratch(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-bridge-unity-'));
@@ -63,7 +66,14 @@ const quietLog = () => {
 };
 
 const CLI = { path: '/fake/unity', version: '1.0.0' };
-const dispatchOf = (op, extra = {}) => ({ jobId: 'job1', op, allowScripts: false, consentGranted: false, ...extra });
+/** A job; an operation that needs a project and names none runs in the Unity project "P". */
+const dispatchOf = (op, extra = {}) => ({
+  jobId: 'job1',
+  op: targetEnginesOf(op).length ? { target: { engine: 'unity', project: 'P' }, ...op } : op,
+  allowScripts: false,
+  consentGranted: false,
+  ...extra,
+});
 
 async function run(t, op, { extra, answer, project, api, automation, noScripts, signal } = {}) {
   const P = project || unityProject(t);
@@ -359,7 +369,7 @@ test('discovery: ProjectVersion.txt + packages-lock.json + ProjectSettings.asset
     JSON.stringify({ dependencies: { 'com.babylontoolkit.editor': { version: '9.28.0' }, 'com.unity.pipeline': { version: '0.8.0-exp.1' } } })
   );
   const exec = (file, args) => (args[0] === '--version' ? '1.0.0-beta.11\n' : file === 'which' ? '/usr/local/bin/unity\n' : undefined);
-  const found = discoverUnity({ cwd: root, env: { HOME: root }, platform: 'darwin', exec });
+  const found = discoverUnity({ projectsDir: path.dirname(root), cwd: root, env: { HOME: root }, platform: 'darwin', exec });
   assert.equal(found.projects.length, 1);
   const p = found.projects[0];
   assert.equal(p.unityVersion, '6000.5.10f1');
@@ -383,7 +393,7 @@ test('discovery: an embedded toolkit (file: lock entry) is read from its own pac
     JSON.stringify({ dependencies: { 'com.babylontoolkit.editor': { version: 'file:com.babylontoolkit.editor' } } })
   );
   const other = scratch(t);
-  const found = discoverUnity({ unityPaths: [root, other], cwd: root, env: { HOME: root }, platform: 'darwin', exec: () => undefined });
+  const found = discoverUnity({ projectsDir: path.join(root, 'none'), unityPaths: [root, other], cwd: root, env: { HOME: root }, platform: 'darwin', exec: () => undefined });
   assert.equal(found.projects[0].toolkitVersion, '9.26.0');
   assert.equal(found.projects[0].productGuid, undefined);
   assert.deepEqual(found.notProjects, [other]);
@@ -522,38 +532,32 @@ test('automation: a non-bt_ command (set_transform) → no grant request and no 
 
 // ── routing (cli.js) ─────────────────────────────────────────────────────────────────────────
 
-/** A workspace whose current project is `P` (created by `unityProject`). */
-const workspaceWith = (P) => createWorkspace({ projectsDir: path.dirname(P.root), currentRoot: P.root });
+/** A workspace that knows the project `P` (created by `unityProject`). */
+const workspaceWith = (P) => createWorkspace({ projectsDir: path.join(P.root, 'no projects folder'), extraRoots: [P.root] });
 
-test('with no current project every Unity, dev-server and Blender job is refused — nothing runs', async (t) => {
-  const folder = fs.realpathSync(scratch(t));
+test('a Unity, dev-server or Blender job that names no project is refused — nothing runs', async (t) => {
   const { events, emit } = collector();
   const { calls, runProcess } = fakeRun();
-  const exec = makeExecuteDispatch({ workspace: createWorkspace({ projectsDir: folder }), cli: CLI, noScripts: false, runProcess });
+  const exec = makeExecuteDispatch({ workspace: workspaceWith(unityProject(t)), cli: CLI, noScripts: false, runProcess });
   for (const op of [
     { kind: 'unity.list' },
     { kind: 'unity.command', name: 'set_transform', params: {} },
     { kind: 'devserver.status' },
     { kind: 'blender.script', source: 'x', inputs: [], outputs: [], timeoutSeconds: 60 },
   ]) {
-    await exec(dispatchOf(op), emit, new AbortController().signal);
+    await exec({ ...dispatchOf({}), op }, emit, new AbortController().signal);
   }
   assert.equal(calls.length, 0);
   assert.equal(events.length, 4);
-  const blenderEvent = events.pop();
-  for (const e of events) assert.deepEqual(e, { jobId: 'job1', type: 'refused', reason: NO_PROJECT });
-  assert.deepEqual(blenderEvent, { jobId: 'job1', type: 'refused', reason: NO_SCRIPT_PROJECT });
-  assert.equal(NO_PROJECT, 'No Unity project is open. Use unity_project to open or create one.');
+  for (const event of events) assert.deepEqual(event, { jobId: 'job1', type: 'refused', reason: TARGET_MISSING });
 });
 
-test('unity.* and devserver.* dispatches reach the Unity runner for the CURRENT project — no unityProjectKey needed', async (t) => {
+test('unity.* and devserver.* dispatches reach the Unity runner for the project they name', async (t) => {
   const { events, emit } = collector();
   const { calls, runProcess } = fakeRun();
   const P = unityProject(t);
   const exec = makeExecuteDispatch({ workspace: workspaceWith(P), cli: CLI, noScripts: false, runProcess });
-  const dispatch = dispatchOf({ kind: 'devserver.start', port: 8888 });
-  assert.equal('unityProjectKey' in dispatch, false);
-  await exec(dispatch, emit, new AbortController().signal);
+  await exec(dispatchOf({ kind: 'devserver.start', port: 8888, target: { engine: 'unity', project: P.name } }), emit, new AbortController().signal);
   assert.deepEqual(calls[0].args.slice(0, 2), ['command', 'bt_devserver_start']);
   assert.equal(calls[0].args[calls[0].args.indexOf('--project-path') + 1], P.root);
   assert.deepEqual(calls[0].args.slice(calls[0].args.indexOf('--') + 1), ['--port', '8888']);
@@ -624,44 +628,22 @@ function makeProject(dir, { pipeline = false } = {}) {
 
 const noExec = () => undefined;
 
-test('discovery: cwd is a Unity project → its parent is the projects folder and it is current', (t) => {
-  const folder = fs.realpathSync(scratch(t));
-  const a = makeProject(path.join(folder, 'Alpha'));
-  makeProject(path.join(folder, 'Beta'));
-  makeProject(path.join(folder, '.hidden'));
-  fs.mkdirSync(path.join(folder, 'NotAProject'));
-  const found = discoverUnity({ cwd: a, env: { HOME: folder }, platform: 'darwin', exec: noExec });
-  assert.equal(found.projectsDir, folder);
-  assert.equal(found.currentRoot, a);
-  assert.deepEqual(found.projects.map((p) => p.name), ['Alpha', 'Beta']);
-});
-
-test('discovery: cwd is a folder of projects → they are listed, and nothing is current', (t) => {
-  const folder = fs.realpathSync(scratch(t));
+test('discovery: the projects directly inside the projects folder are listed, and the --unity paths beside them', (t) => {
+  const home = fs.realpathSync(scratch(t));
+  const folder = path.join(home, 'Games');
   makeProject(path.join(folder, 'Zed'));
   makeProject(path.join(folder, 'Alpha'));
   makeProject(path.join(folder, 'Alpha', 'Nested')); // one level only
-  const found = discoverUnity({ cwd: folder, env: { HOME: folder }, platform: 'darwin', exec: noExec });
-  assert.equal(found.projectsDir, folder);
-  assert.equal(found.currentRoot, undefined);
-  assert.deepEqual(found.projects.map((p) => p.name), ['Alpha', 'Zed']);
-  assert.equal(createWorkspace({ projectsDir: found.projectsDir, projects: found.projects }).current(), undefined);
-});
-
-test('discovery: --projects overrides the folder (cwd project is then not current); the first --unity path is current', (t) => {
-  const home = fs.realpathSync(scratch(t));
-  const here = makeProject(path.join(home, 'Here', 'HereGame'));
-  const other = path.join(home, 'Other');
-  makeProject(path.join(other, 'OtherGame'));
-  const viaFlag = discoverUnity({ projectsDir: other, cwd: here, env: { HOME: home }, platform: 'darwin', exec: noExec });
-  assert.equal(viaFlag.projectsDir, other);
-  assert.equal(viaFlag.currentRoot, undefined);
-  assert.deepEqual(viaFlag.projects.map((p) => p.name), ['OtherGame']);
-
+  makeProject(path.join(folder, '.hidden'));
+  fs.mkdirSync(path.join(folder, 'NotAProject'));
   const extra = makeProject(path.join(home, 'Elsewhere', 'Extra'));
-  const withUnity = discoverUnity({ projectsDir: other, unityPaths: [extra], cwd: here, env: { HOME: home }, platform: 'darwin', exec: noExec });
-  assert.equal(withUnity.currentRoot, extra);
-  assert.deepEqual(withUnity.projects.map((p) => p.name), ['OtherGame', 'Extra']);
+  const options = { projectsDir: folder, env: { HOME: home }, platform: 'darwin', exec: noExec };
+  const found = discoverUnity({ ...options, cwd: makeProject(path.join(home, 'Here', 'HereGame')) });
+  assert.equal(found.projectsDir, folder);
+  assert.deepEqual(found.projects.map((p) => p.name), ['Alpha', 'Zed'], 'the folder the command runs in adds nothing');
+  const withUnity = discoverUnity({ ...options, cwd: home, unityPaths: [extra] });
+  assert.deepEqual(withUnity.projects.map((p) => p.name), ['Alpha', 'Zed', 'Extra']);
+  assert.deepEqual(withUnity.extraRoots, [extra]);
 });
 
 /** A fake Unity CLI for unity.project: `projects create` makes the folder; `status` reports `ready` for `readyRoots`. */
@@ -686,10 +668,10 @@ function projectCli({ readyAfterOpen = true, readyRoots = [] } = {}) {
   });
 }
 
-async function runProject(t, op, { workspace, cli = projectCli(), openWaitMs = 1_000 } = {}) {
+async function runProject(t, op, { workspace, cli = projectCli(), openWaitMs = 1_000, consentGranted = false } = {}) {
   const { events, emit } = collector();
   let clock = 0;
-  await executeUnityProject(dispatchOf({ kind: 'unity.project', ...op }), {
+  await executeUnityProject(dispatchOf({ kind: 'unity.project', ...op }, { consentGranted }), {
     workspace,
     cli: CLI,
     emit,
@@ -716,10 +698,10 @@ test('unity.project create refuses an existing folder and a traversal name — n
   assert.equal(refused(evil.events).reason, 'The Unity project name "../x" is not valid — use letters, numbers, spaces, dots, dashes or underscores.');
   assert.equal(evil.calls.length, 0);
   assert.equal(fs.existsSync(path.join(path.dirname(folder), 'x')), false);
-  assert.equal(workspace.current(), undefined);
+  assert.equal('project' in refused(evil.events), false);
 });
 
-test('unity.project open: only a project inside the projects folder — a sibling outside it is refused', async (t) => {
+test('unity.project open: only a known project — a sibling outside the projects folder is refused', async (t) => {
   const home = fs.realpathSync(scratch(t));
   const folder = path.join(home, 'Projects');
   makeProject(path.join(home, 'Outside'));
@@ -728,7 +710,7 @@ test('unity.project open: only a project inside the projects folder — a siblin
   const workspace = createWorkspace({ projectsDir: folder });
   for (const name of ['Outside', 'PlainFolder']) {
     const r = await runProject(t, { action: 'open', name }, { workspace });
-    assert.match(refused(r.events).reason, /There is no Unity project named/);
+    assert.equal(refused(r.events).reason, `There is no Unity project named "${name}" that the bridge knows — open it once by its path, or create it.`);
     assert.equal(r.calls.length, 0);
   }
   const traversal = await runProject(t, { action: 'open', name: '../Outside' }, { workspace });
@@ -739,17 +721,17 @@ test('unity.project open: only a project inside the projects folder — a siblin
   assert.equal(ok.calls.some((c) => c.args[0] === 'pipeline'), false); // already has the Pipeline package
   assert.equal(final(ok.events).result.ok, true);
   assert.ok(!final(ok.events).result.text.includes('Pipeline'), 'control: nothing to disclose when the package was already there');
-  assert.equal(workspace.current().name, 'Inside');
+  assert.equal(final(ok.events).result.project, 'Inside');
 });
 
-test('unity.project open: an Editor that never reports ready → ok:false after the wait, but the project is current', async (t) => {
+test('unity.project open: an Editor that never reports ready → ok:false after the wait, and the result still names the project', async (t) => {
   const folder = fs.realpathSync(scratch(t));
   makeProject(path.join(folder, 'Slow'), { pipeline: true });
   const workspace = createWorkspace({ projectsDir: folder });
   const r = await runProject(t, { action: 'open', name: 'Slow' }, { workspace, cli: projectCli({ readyAfterOpen: false }) });
   assert.equal(final(r.events).result.ok, false);
   assert.match(final(r.events).result.text, /did not report the project "Slow" as ready/);
-  assert.equal(workspace.current().name, 'Slow');
+  assert.equal(final(r.events).result.project, 'Slow');
 });
 
 test('unity.project open: "ready" waits until editor status answers — a 503 Server Busy (or compiling) is NOT ready (T24 item 12)', async (t) => {
@@ -779,24 +761,25 @@ test('unity.project open: "ready" waits until editor status answers — a 503 Se
   assert.match(final(busy.events).result.text, /did not report the project "Busy" as ready/);
 });
 
-test('unity.project list: names with versions and the current one marked; no CLI call', async (t) => {
+test('unity.project list: names with versions; no CLI call', async (t) => {
   const folder = fs.realpathSync(scratch(t));
   makeProject(path.join(folder, 'A'));
-  const b = makeProject(path.join(folder, 'B'));
-  const workspace = createWorkspace({ projectsDir: folder, currentRoot: b });
+  makeProject(path.join(folder, 'B'));
+  const workspace = createWorkspace({ projectsDir: folder });
   const r = await runProject(t, { action: 'list' }, { workspace });
   assert.equal(r.calls.length, 0);
   const text = final(r.events).result.text;
-  assert.match(text, /- A — Unity 6000\.5\.10f1, no Babylon Toolkit package\n- B — Unity 6000\.5\.10f1, no Babylon Toolkit package \(current\)/);
+  assert.match(text, /- A — Unity 6000\.5\.10f1, no Babylon Toolkit package\n- B — Unity 6000\.5\.10f1, no Babylon Toolkit package$/);
   assert.ok(!text.includes(folder));
 });
 
-test('hello (protocol 3): projectsDir is the folder NAME only — no absolute path leaves this computer', async (t) => {
+test('hello (protocol 5): projectsDir is the folder NAME only — no absolute path leaves this computer', async (t) => {
   const home = fs.realpathSync(scratch(t));
   const folder = path.join(home, 'My Unity Projects');
-  const cur = makeProject(path.join(folder, 'Game'));
+  makeProject(path.join(folder, 'Game'));
   makeProject(path.join(folder, 'Other'));
-  const workspace = createWorkspace({ projectsDir: folder, currentRoot: cur });
+  const workspace = createWorkspace({ projectsDir: folder });
+  workspace.markUsed(workspace.projects()[0]);
   const hello = await makeHello({
     workspace,
     cli: CLI,
@@ -805,60 +788,62 @@ test('hello (protocol 3): projectsDir is the folder NAME only — no absolute pa
     helperVersion: '9.9.9',
     os: 'darwin',
   })();
-  assert.equal(BRIDGE_PROTOCOL_VERSION, 4);
-  assert.equal(hello.protocol, 4);
+  assert.equal(BRIDGE_PROTOCOL_VERSION, 5);
+  assert.equal(hello.protocol, 5);
   assert.deepEqual(hello.unrealEngines, [], 'no Unreal sources → an empty engine list');
   assert.deepEqual(hello.unrealProjects, []);
   assert.equal(hello.projectsDir, 'My Unity Projects');
-  assert.equal(hello.currentProject, 'Game');
   assert.deepEqual(hello.unityProjects.map((p) => p.name), ['Game', 'Other']);
   assert.ok(hello.unityProjects.every((p) => !('root' in p)));
-  assert.deepEqual(hello.devServer, { running: true, origin: 'http://localhost:8888' });
+  assert.deepEqual(hello.unityProjects[0].devServer, { running: true, origin: 'http://localhost:8888' });
+  assert.equal('devServer' in hello.unityProjects[1], false, 'a project no job has used is never probed');
   const wire = JSON.stringify(hello);
   assert.ok(!wire.includes(home), 'no absolute path in the hello');
   assert.ok(!wire.includes(os.tmpdir()), 'no absolute path in the hello');
 
   const none = await makeHello({ workspace: createWorkspace({ projectsDir: folder }), noScripts: true, devServer: async () => undefined })();
-  assert.equal('currentProject' in none, false);
   assert.equal(none.scriptsDisabledLocally, true);
 });
 
-test('the dev-server probe follows the CURRENT project: cached 30 s, re-probed at once when it changes, none without one', async () => {
-  let current;
+test('the dev-server probe asks each project on its own and keeps its answer for 30 s', async () => {
+  let clock = 0;
   const probed = [];
   const probe = makeDevServerProbe({
     cli: CLI,
-    current: () => current,
-    now: () => 0,
+    now: () => clock,
     runProcess: async (_f, args) => {
       probed.push(args[args.indexOf('--project-path') + 1]);
       return { code: 0, stdout: JSON.stringify('started : False'), stderr: '', timedOut: false };
     },
   });
-  assert.equal(await probe(), undefined);
-  current = { root: '/p/A', toolkitVersion: '9.28.0' };
-  await probe();
-  await probe();
-  current = { root: '/p/B', toolkitVersion: '9.28.0' };
-  await probe();
+  const a = { root: '/p/A', toolkitVersion: '9.28.0' };
+  const b = { root: '/p/B', toolkitVersion: '9.28.0' };
+  await probe(a);
+  await probe(b);
+  await probe(a);
+  await probe(b);
   assert.deepEqual(probed, ['/p/A', '/p/B']);
+  clock += 30_000;
+  await probe(a);
+  assert.deepEqual(probed, ['/p/A', '/p/B', '/p/A']);
 });
 
-test('unity.project open by name is case-insensitive on macOS/Windows only, and the current project is the discovered entry', async (t) => {
+test('unity.project open by name is case-insensitive on macOS/Windows only, and answers with the project\'s own name', async (t) => {
   const folder = fs.realpathSync(scratch(t));
   const real = makeProject(path.join(folder, 'Real'), { pipeline: true });
+  const rootOf = (platform, name) => {
+    const found = createWorkspace({ projectsDir: folder, platform }).find(name);
+    return found.ok ? found.project.root : undefined;
+  };
   const mac = createWorkspace({ projectsDir: folder, platform: 'darwin' });
-  assert.equal(mac.rootFor('Real'), real);
-  assert.equal(mac.rootFor('real'), real);
   const r = await runProject(t, { action: 'open', name: 'real' }, { workspace: mac, cli: projectCli({ readyRoots: [real] }) });
   assert.equal(final(r.events).result.ok, true);
   assert.match(final(r.events).result.text, /the project "Real"/);
-  assert.equal(mac.current().name, 'Real');
-  assert.equal(mac.current().root, real);
-  assert.equal(createWorkspace({ projectsDir: folder, platform: 'win32' }).rootFor('REAL'), real);
-  const linux = createWorkspace({ projectsDir: folder, platform: 'linux' });
-  assert.equal(linux.rootFor('real'), undefined);
-  assert.equal(linux.rootFor('Real'), real);
+  assert.equal(final(r.events).result.project, 'Real');
+  assert.equal(rootOf('darwin', 'real'), real);
+  assert.equal(rootOf('win32', 'REAL'), real);
+  assert.equal(rootOf('linux', 'real'), undefined);
+  assert.equal(rootOf('linux', 'Real'), real);
 });
 
 // ── the Editor outlives the helper (e2e fix 1) ──────────────────────────────────────────────────────
@@ -1043,7 +1028,7 @@ test('discovery lists projects across every --projects folder; create goes to th
   const ws = createWorkspace({ projectsDir: d.projectsDir, projectsDirs: d.projectsDirs });
   assert.equal(ws.projectsDir, a);
   assert.equal(ws.projectsDirName, 'Studio, Archive');
-  assert.equal(ws.rootFor('Old Game'), path.join(b, 'Old Game'));
+  assert.equal(ws.find('Old Game').project.root, path.join(b, 'Old Game'));
   const missing = discoverUnity({ projectsDir: [a, path.join(base, 'Nope')], cwd: base, env: { HOME: base }, platform: 'darwin', exec: () => undefined });
   assert.deepEqual(missing.missingDirs, [path.join(base, 'Nope')]);
 });
@@ -1055,14 +1040,14 @@ test('a name in two projects folders is ambiguous; "<folder>/<name>" picks one',
   unityIn(a, 'Kart');
   unityIn(b, 'Kart');
   const ws = createWorkspace({ projectsDir: a, projectsDirs: [a, b], platform: 'linux' });
-  assert.deepEqual(ws.resolve('Kart'), { ambiguous: ['Studio', 'Archive'] });
-  assert.equal(ws.rootFor('Kart'), undefined);
-  assert.deepEqual(ws.resolve('Archive/Kart'), { root: path.join(b, 'Kart') });
-  assert.deepEqual(ws.resolve('Studio/Kart'), { root: path.join(a, 'Kart') });
-  assert.equal(ws.resolve('Nowhere/Kart'), null);
-  assert.equal(ws.resolve('../Kart'), null);
-  assert.equal(ws.resolve('Studio/../Kart'), null);
-  assert.equal(ws.resolve('a/b/c'), null);
+  const rootOf = (reference) => {
+    const found = ws.find(reference);
+    return found.ok ? found.project.root : undefined;
+  };
+  assert.deepEqual(ws.find('Kart'), { ok: false, reason: 'More than one Unity project is named "Kart" — say which folder: Studio/Kart, Archive/Kart.' });
+  assert.equal(rootOf('Archive/Kart'), path.join(b, 'Kart'));
+  assert.equal(rootOf('Studio/Kart'), path.join(a, 'Kart'));
+  for (const unknown of ['Nowhere/Kart', '../Kart', 'Studio/../Kart', 'a/b/c']) assert.equal(rootOf(unknown), undefined, unknown);
 });
 
 test('unity.project open of an ambiguous name answers with the folders — nothing runs; "<folder>/<name>" opens it', async (t) => {
@@ -1075,12 +1060,12 @@ test('unity.project open of an ambiguous name answers with the folders — nothi
   const amb = await runProject(t, { action: 'open', name: 'Kart' }, { workspace });
   assert.equal(
     refused(amb.events).reason,
-    'There is a Unity project named "Kart" in more than one projects folder ("Studio", "Archive"). Call unity_project again with the folder in the name, e.g. "Studio/Kart".'
+    'More than one Unity project is named "Kart" — say which folder: Studio/Kart, Archive/Kart.'
   );
   assert.equal(amb.calls.length, 0);
   const picked = await runProject(t, { action: 'open', name: 'Archive/Kart' }, { workspace });
   assert.ok(picked.calls.some((c) => c.args[0] === 'open' && c.args[1] === archived));
-  assert.equal(workspace.current().root, archived);
+  assert.equal(final(picked.events).result.project, 'Archive/Kart');
 });
 
 // ── the dev-server probe never spams "No command named 'bt_devserver_status'" (D56 follow-up) ──────────
@@ -1160,17 +1145,17 @@ test('makeDevServerProbe keeps the unknown-command memory (within 5 minutes) and
   let busy = false;
   const r = devServerRunner({ code: 1, stdout: "No command named 'bt_devserver_status'." });
   const project = { root: '/p/A', toolkitVersion: '9.26.0' };
-  const probe = makeDevServerProbe({ cli: CLI, current: () => project, now: () => clock, runProcess: r.runProcess, busy: () => busy });
+  const probe = makeDevServerProbe({ cli: CLI, now: () => clock, runProcess: r.runProcess, busy: () => busy });
   busy = true;
-  assert.deepEqual(await probe(), { running: false });
+  assert.deepEqual(await probe(project), { running: false });
   assert.equal(r.probed.length, 0);
   busy = false;
   clock += 60_000;
-  await probe();
+  await probe(project);
   clock += 60_000;
-  await probe();
+  await probe(project);
   clock += 60_000;
-  await probe();
+  await probe(project);
   assert.equal(r.probed.length, 1, 'one unknown-command answer, then never again for this Toolkit version');
 });
 
@@ -1318,4 +1303,54 @@ test('the classic envelope (other subcommands, older CLIs) is still read as befo
   });
   assert.equal(final(events).result.ok, false);
   assert.equal(final(events).result.text, 'Scene not loaded');
+});
+
+// ── open-anywhere: a Unity project anywhere opens by path (asked first), and create takes a parent folder ──
+
+test('open-anywhere: unity.project open by path asks first, adds the Pipeline package and remembers the project', async (t) => {
+  const home = fs.realpathSync(scratch(t));
+  const folder = path.join(home, 'Unity');
+  fs.mkdirSync(folder);
+  const outside = makeProject(path.join(home, 'Elsewhere', 'Outsider'));
+  /** @type {string[][]} */
+  const saved = [];
+  const workspace = createWorkspace({ projectsDir: folder, onLinkedChange: (roots) => saved.push(roots) });
+
+  const asked = await runProject(t, { action: 'open', path: outside }, { workspace });
+  assert.equal(refused(asked.events).reason, CONSENT_MISSING);
+  assert.equal(asked.calls.length, 0);
+
+  const opened = await runProject(t, { action: 'open', path: outside }, { workspace, consentGranted: true });
+  assert.equal(final(opened.events).result.ok, true, final(opened.events).result.text);
+  assert.ok(opened.calls.some((call) => call.args[0] === 'pipeline' && call.args[1] === 'install'), 'the Pipeline package is added on open');
+  assert.equal(final(opened.events).result.project, 'Outsider');
+  assert.equal(workspace.isLinked(outside), true);
+  assert.deepEqual(saved, [[outside]], 'saved as settings.linkedUnityProjects');
+
+  const byName = await runProject(t, { action: 'open', name: 'Outsider' }, { workspace, cli: projectCli({ readyRoots: [outside] }) });
+  assert.equal(final(byName.events).result.ok, true, 'a linked project then opens by name without asking');
+  const listed = await runProject(t, { action: 'list' }, { workspace });
+  assert.ok(final(listed.events).result.text.includes(`- Outsider — Unity 6000.5.10f1, no Babylon Toolkit package (linked: ${outside})`), final(listed.events).result.text);
+});
+
+test('open-anywhere: unity.project open by path refuses a folder that is not a Unity project', async (t) => {
+  const home = fs.realpathSync(scratch(t));
+  const workspace = createWorkspace({ projectsDir: home });
+  const notProject = path.join(home, 'JustAFolder');
+  fs.mkdirSync(notProject);
+  const { events, calls } = await runProject(t, { action: 'open', path: notProject }, { workspace, consentGranted: true });
+  assert.equal(refused(events).reason, `There is no Unity project at ${notProject} — a Unity project folder holds Assets/ and ProjectSettings/ProjectVersion.txt.`);
+  assert.equal(calls.length, 0);
+  assert.equal(workspace.isLinked(notProject), false);
+});
+
+test('open-anywhere: unity.project create with a path creates the folder and the project in it', async (t) => {
+  const home = fs.realpathSync(scratch(t));
+  const workspace = createWorkspace({ projectsDir: path.join(home, 'Unity') });
+  const parent = path.join(home, 'My Games', 'Unity');
+  const { calls } = await runProject(t, { action: 'create', name: 'Placed', path: parent }, { workspace, consentGranted: true });
+  const create = calls.find((call) => call.args[0] === 'projects' && call.args[1] === 'create');
+  assert.ok(create, 'projects create ran');
+  assert.equal(create.args[create.args.indexOf('--output-dir') + 1], parent);
+  assert.ok(fs.statSync(path.join(parent, 'Placed', 'Assets')).isDirectory());
 });

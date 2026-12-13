@@ -107,16 +107,16 @@ test('ensurePaired: a stored credential and NO code → kept as is, nothing post
 test('ensurePaired without a code: an unpaired server is reported, nothing is posted', async () => {
   const calls = [];
   const r = await ensurePaired({
-    servers: ['https://app.babylontoolkit.com'],
+    servers: ['https://codewrx.ai'],
     stored: () => null,
     save: () => assert.fail('nothing to save'),
     makeApi: (s) => fakeApi(s, () => assert.fail('no request'), calls),
   });
-  assert.deepEqual(r.unpaired, ['https://app.babylontoolkit.com']);
+  assert.deepEqual(r.unpaired, ['https://codewrx.ai']);
   assert.deepEqual(r.ready, []);
   assert.equal(calls.length, 0);
   assert.equal(
-    notPairedText('https://app.babylontoolkit.com'),
-    'Not paired with https://app.babylontoolkit.com — copy the install command from the Desktop Client Bridge dialog in the App Builder.'
+    notPairedText('https://codewrx.ai'),
+    'Not paired with https://codewrx.ai — copy the install command from the Desktop Client Bridge dialog in the App Builder.'
   );
 });

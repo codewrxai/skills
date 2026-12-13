@@ -115,50 +115,20 @@ test('migrateSettings drops malformed entries and duplicate servers', () => {
   assert.deepEqual(s, { servers: [CFG], projects: ['/a'], unity: [], noScripts: false });
 });
 
-// ── current project persistence (verifier item 11) ────────────────────────────────────────────
+// ── settings written by earlier versions ──────────────────────────────────────────────────────
 
-const { saveCurrentProject, restorableCurrentProject, readSettings: readAll, writeSettings: writeAll } = require('../lib/bridge/config');
-const { createWorkspace } = require('../lib/bridge/unity/discover');
+const { readSettings: readAll, writeSettings: writeAll } = require('../lib/bridge/config');
 
-test('restorableCurrentProject: restored only when it still exists as a project DIRECTLY inside a configured projects folder', () => {
-  const projects = new Set(['/u/Games/Kart']);
-  const io = { isProject: (root) => projects.has(root) };
-  assert.equal(restorableCurrentProject('/u/Games/Kart', ['/u/Games'], io), '/u/Games/Kart');
-  // the folder was deleted → nothing
-  assert.equal(restorableCurrentProject('/u/Games/Gone', ['/u/Games'], io), undefined);
-  // outside every configured projects folder (the service was re-installed with another folder) → nothing
-  assert.equal(restorableCurrentProject('/u/Games/Kart', ['/u/Other'], io), undefined);
-  // nested deeper, relative, or absent → nothing
-  assert.equal(restorableCurrentProject('/u/Games/Kart/Sub', ['/u/Games'], { isProject: () => true }), undefined);
-  assert.equal(restorableCurrentProject('Kart', ['/u/Games'], { isProject: () => true }), undefined);
-  assert.equal(restorableCurrentProject(undefined, ['/u/Games'], io), undefined);
-});
-
-test('saveCurrentProject writes currentProject into the settings file and keeps every other setting', (t) => {
-  const home = scratch(t);
-  const file = path.join(home, '.codewrx', 'bridge.json');
-  writeAll({ servers: [{ server: 'https://a', deviceId: 'd', token: 't' }], projects: ['/u/Games'], unity: [], noScripts: true }, file);
-  saveCurrentProject('/u/Games/Kart', file);
-  const after = readAll(file);
-  assert.equal(after.currentProject, '/u/Games/Kart');
-  assert.deepEqual(after.servers, [{ server: 'https://a', deviceId: 'd', token: 't' }]);
-  assert.deepEqual(after.projects, ['/u/Games']);
-  assert.equal(after.noScripts, true);
-  // a later write of other settings (a re-pair) keeps it
-  const again = readAll(file);
-  again.servers.push({ server: 'https://b', deviceId: 'd2', token: 't2' });
-  writeAll(again, file);
-  assert.equal(readAll(file).currentProject, '/u/Games/Kart');
-});
-
-test('the workspace reports a CHANGED current project to onCurrentChange (and not a repeat of the same one)', (t) => {
-  const home = scratch(t);
-  const seen = [];
-  const ws = createWorkspace({ projectsDir: home, onCurrentChange: (root) => seen.push(root) });
-  ws.setCurrent(path.join(home, 'Kart'));
-  ws.setCurrent(path.join(home, 'Kart'));
-  ws.setCurrent(path.join(home, 'Racer'));
-  assert.equal(seen.length, 2);
-  assert.ok(seen[0].endsWith(`${path.sep}Kart`));
-  assert.ok(seen[1].endsWith(`${path.sep}Racer`));
+test('the "current project" values of earlier versions are ignored on read and gone after the next save', (t) => {
+  const file = path.join(scratch(t), '.codewrx', 'bridge.json');
+  const servers = [{ server: 'https://a', deviceId: 'd', token: 't' }];
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ servers, projects: ['/u/Games'], unity: [], noScripts: true, currentProject: '/u/Games/Kart', currentUnrealProject: '/u/Unreal/Arena', currentBlenderProject: '/u/Art/Ship' })
+  );
+  const settings = readAll(file);
+  assert.deepEqual(settings, { servers, projects: ['/u/Games'], unity: [], noScripts: true });
+  writeAll(settings, file);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))).filter((key) => key.startsWith('current')), []);
 });

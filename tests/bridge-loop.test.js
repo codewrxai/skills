@@ -271,7 +271,7 @@ test('several App Builders: one loop each, ONE shared queue — jobs never run s
   const done = new Promise((r) => (allDone = r));
   const stop = done.then(() => controller.abort());
   const a = serverApi('http://localhost:5173', [job('a1'), job('a2')], stop);
-  const b = serverApi('https://app.babylontoolkit.com', [job('b1')], stop);
+  const b = serverApi('https://codewrx.ai', [job('b1')], stop);
   let running = 0;
   let maxRunning = 0;
   const order = [];
@@ -294,7 +294,7 @@ test('several App Builders: one loop each, ONE shared queue — jobs never run s
   assert.equal(order.length, 3);
   assert.deepEqual(exits.map((e) => e.reason), ['stopped', 'stopped']);
   assert.deepEqual(a.results.map((e) => [e.jobId, e.result.text]).sort(), [['a1', 'http://localhost:5173'], ['a2', 'http://localhost:5173']]);
-  assert.deepEqual(b.results.map((e) => [e.jobId, e.result.text]), [['b1', 'https://app.babylontoolkit.com']]);
+  assert.deepEqual(b.results.map((e) => [e.jobId, e.result.text]), [['b1', 'https://codewrx.ai']]);
 });
 
 test('a 401 from one App Builder stops only ITS loop and drops only its queued jobs; the other keeps serving', async () => {
