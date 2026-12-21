@@ -191,7 +191,7 @@ generate_image(
 
 **The reachability pass matters here.** URP has no screen-space reflections to export — the declared approach becomes *a reflection probe per puddle group plus a wet-mask material*, recorded as **Approximable**. True volumetric light shafts go to `OUT OF REACH`; height fog stands in. Without this the critic names "no SSR" every round forever.
 
-**Round 1** runs the prerequisite gate (`bt_status` → `pro : True` or park), writes `pipeline.md`, authors the blockout via `run_script` builders, creates the LightingSettings asset (`NewScene → build → SaveScene → assign → MarkSceneDirty → SaveOpenScenes`), places the three `gauntlet_*` cameras, and decomposes into the P1–P11 part checklist.
+**Round 1** runs the prerequisite gate (`bt status` → `pro : True` or park), writes `pipeline.md`, authors the blockout via `script run` builders, creates the LightingSettings asset (`NewScene → build → SaveScene → assign → MarkSceneDirty → SaveOpenScenes`), places the three `gauntlet_*` cameras, and decomposes into the P1–P11 part checklist.
 
 Round 1 also runs the **one calibration checkpoint** — a single export + browser load — to prove the whole chain works before investing 12 rounds, and to record what actually crosses the export boundary.
 
@@ -199,11 +199,11 @@ Round 1 also runs the **one calibration checkpoint** — a single export + brows
 
 ```bash
 # bake (preview tier) only if this round touched anything GI-dependent
-unity command bake_lighting --project-path "$PROJ"
-until unity command lighting_bake_status --project-path "$PROJ" --result-only 2>/dev/null | grep -q completed; do sleep 5; done
+unity command lighting bake --project-path "$PROJ"
+until unity command lighting bake_status --project-path "$PROJ" --result-only 2>/dev/null | grep -q completed; do sleep 5; done
 
 # snapshot each locked camera straight to PNG — no export, no server, no browser
-unity command capture_game_view --camera gauntlet_hero --width 1920 --height 1080 --project-path "$PROJ" \
+unity command capture game_view --camera gauntlet_hero --width 1920 --height 1080 --project-path "$PROJ" \
   --result-only | jq -r .base64 | base64 -d > .agents/gauntlet/neon-alley/evidence/round-NN-p7-hero.png
 ```
 
@@ -260,8 +260,8 @@ turntable.
 cp "$FBX" "$FBX.bak"          # the write is destructive — always
 blender --background --factory-startup --python-exit-code 1 \
         --python /tmp/round-07-bevels.py -- "$FBX" "$FBX"    # same path in and out
-unity command eval 'UnityEditor.AssetDatabase.Refresh(UnityEditor.ImportAssetOptions.ForceSynchronousImport); return "ok";' --project-path "$PROJ"
-unity command capture_game_view --camera gauntlet_hero --width 1920 --height 1080 --project-path "$PROJ" \
+unity command script eval 'UnityEditor.AssetDatabase.Refresh(UnityEditor.ImportAssetOptions.ForceSynchronousImport); return "ok";' --project-path "$PROJ"
+unity command capture game_view --camera gauntlet_hero --width 1920 --height 1080 --project-path "$PROJ" \
   --result-only | jq -r .base64 | base64 -d > .agents/gauntlet/hero-mech/evidence/round-07-p2-hero.png
 ```
 
@@ -270,10 +270,10 @@ Without `--python-exit-code 1` a crashed script exits `0` and the loop records a
 **Checkpoints export the scene, and the mech ships inside it:**
 
 ```bash
-unity command bt_export_level --scene Assets/Scenes/Level01.unity --project-path "$PROJ" --timeout 900
+unity command bt export_level --scene Assets/Scenes/Level01.unity --project-path "$PROJ" --timeout 900
 ```
 
-Nothing model-specific is needed — `selection == null` exports the level, the mech is in there with its components, lit by the scene's baked lighting. If you *also* want the mech as a standalone reusable container, that is the deliberate extra call (`bt_export_prefab --paths "Props/Mech" --metadata true`), and `selection != null` means it carries components but no scene metadata.
+Nothing model-specific is needed — `selection == null` exports the level, the mech is in there with its components, lit by the scene's baked lighting. If you *also* want the mech as a standalone reusable container, that is the deliberate extra call (`bt export_prefab --paths "Props/Mech" --metadata true`), and `selection != null` means it carries components but no scene metadata.
 
 The checkpoint is also where the critic gets both the Unity snapshot and the browser frame of the same angle and must say which side a gap is on — *Unity right, browser wrong* means material translation, not the sculpt, so don't re-model.
 
@@ -327,7 +327,7 @@ candy-themed circuit with a jump, a tunnel, boost pads and scenery everywhere. K
 | Perf | the draw-call and FPS budgets |
 
 **The rhythm:**
-- **Most rounds stay in Unity:** a `run_script` builder, a preview bake when GI changed, and locked-camera snapshots.
+- **Most rounds stay in Unity:** a `script run` builder, a preview bake when GI changed, and locked-camera snapshots.
 - **When a milestone's parts pass, run a checkpoint:** export (`--geometryOnly false`), serve, load the same cameras in the browser, and have the critic say which side of the export any gap is on.
 - **M5 is judged driving:** a kart actually laps the track in the browser.
 - **The integration pass** runs the production bake and the full perf gates, desktop and mobile.

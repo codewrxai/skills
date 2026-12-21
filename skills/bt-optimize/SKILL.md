@@ -15,7 +15,7 @@ the project second; `--platform:babylon|three|unreal|unity-web` overrides both. 
 
 | Route | Chosen when | The pass |
 |---|---|---|
-| **Unity → BabylonJS** (default) | a `.unity` scene argument, or a Unity project with the Babylon Toolkit exporter (the toolkit package, `bt_status` answers) — Unity is the asset editor and the export runs in BabylonJS | this document (Phases 0–8) and [`planning.md`](planning.md) O1–O11 |
+| **Unity → BabylonJS** (default) | a `.unity` scene argument, or a Unity project with the Babylon Toolkit exporter (the toolkit package, `bt status` answers) — Unity is the asset editor and the export runs in BabylonJS | this document (Phases 0–8) and [`planning.md`](planning.md) O1–O11 |
 | **Blender → ThreeJS** | a `.blend` argument, or a ThreeJS project (`three` in `package.json`, Blender scenes in `content/` exported to `content/export/` — ThreeTemplate) | [`platforms/blender-three.md`](platforms/blender-three.md) and `planning.md` B1–B7 |
 | **Unreal → WASM** | a `.uproject` or `/Game/…` level argument, or an Unreal web export (UnrealTemplate) | [`platforms/unreal-wasm.md`](platforms/unreal-wasm.md) and `planning.md` R1–R8 |
 | **Unity → Web** | a Unity project built as a web player (a WebGL / WebGPU build profile, UnityTemplate) — never one whose scenes go through the Babylon Toolkit exporter | [`platforms/unity-web.md`](platforms/unity-web.md) and `planning.md` U1–U8 |
@@ -180,7 +180,7 @@ Set these once:
 ```bash
 PROJ=<absolute Unity project path>          # folder holding Assets/
 SKILL_DIR=<absolute path of this skill's folder>
-SOURCE=Assets/.../Scene.unity               # from the arguments, or the active scene (bt_status → scene)
+SOURCE=Assets/.../Scene.unity               # from the arguments, or the active scene (bt status → scene)
 OUT=Assets/.../Scene_Optimized.unity        # --out, or <source folder>/<SceneName>_Optimized.unity
 NAME=$(basename "$OUT" .unity); SRC_NAME=$(basename "$SOURCE" .unity)
 REPORT="$PROJ/.agents/optimize/$NAME"; QA="$PROJ/.agents/optimize/.qa-tools"
@@ -188,12 +188,17 @@ MERGE='{"cellSize":15,"maxSpread":3,"maxAtlasShare":0.45,"includeShaderGraphs":t
 TUNE='{"unskinRigid":true,"unfreezeAnimated":true,"instanceRepeatsFrom":4,"vatCrowdsFrom":4,"keepSourceGI":false,"bakeLights":true,"bakeShadowedLights":false,"keepLights":[],"pointSpotShadowsOff":true,"markStatic":true,"lightmapProbeLit":true,"fixZeroMotionBlur":true,"exclude":[]}'
 WAIT=https://raw.githubusercontent.com/codewrxai/agent/main/references/scripts/wait.mjs   # the installed copy; run in place
 
-bt_run() {  # bt_run <File: BtOptimize|BtCombine> <Method> '<json args array>'
-  unity command run_script --file "AgentScripts/bt-optimize/$1.cs" --entry "$1.$2" --args "$3" \
-    --timeout_ms 1800000 --timeout 1900 --project-path "$PROJ" --format json \
-  | python3 -c "import json,sys; d=json.load(sys.stdin); r=d['data']['result']; print(r.get('result') if r.get('success') else 'FAILED: '+json.dumps(r.get('diagnostics') or r.get('errorDetails') or r)[:4000])"
+bt_run() {  # bt_run <File: BtOptimize|BtCombine> <Method> '<json args array>' — prints the result, or FAILED: <why>
+  local out err; err=$(mktemp)
+  if out=$(unity command script run --file "AgentScripts/bt-optimize/$1.cs" --entry "$1.$2" --args "$3" \
+      --timeout 1800 --project-path "$PROJ" --format json 2>"$err"); then
+    printf '%s' "$out" | python3 -c "import json,sys; print(json.load(sys.stdin)['result'])"
+  else
+    echo "FAILED: $(head -c 4000 "$err")"   # compile diagnostics or the exception with its stack trace (Unity CLI 1.3+)
+  fi
+  rm -f "$err"
 }
-arg() { python3 -c "import json,sys; print(json.dumps([sys.argv[1]]))" "$1"; }   # wraps one JSON options string as a run_script args array
+arg() { python3 -c "import json,sys; print(json.dumps([sys.argv[1]]))" "$1"; }   # wraps one JSON options string as a script run args array
 ```
 
 Map flags into `MERGE` / `TUNE` (`--no-tune:unskin` → `"unskinRigid":false`, `--no-tune:unfreeze` → `"unfreezeAnimated":false`, `--no-tune:vat` → `"vatCrowdsFrom":0`, `--vat-from:N` → `"vatCrowdsFrom":N`, `--instance-from:N` → `"instanceRepeatsFrom":N`, `--keep-gi` → `"keepSourceGI":true`, `--exclude:A,B*` → both `"exclude":["A","B*"]`, `--keep-lights:` → `keepLights`, `--no-shadergraphs` → `"includeShaderGraphs":false`, `--no-lods` → `"combineLods":false`, `--no-tune:lights` → `"bakeLights":false,"pointSpotShadowsOff":false`, `--no-tune:static` → `"markStatic":false`, `--no-tune:lightmaps` → `"lightmapProbeLit":false`, `--no-tune:post` → `"fixZeroMotionBlur":false`, `--bake-shadowed-lights` → `"bakeShadowedLights":true`).
@@ -201,19 +206,19 @@ Map flags into `MERGE` / `TUNE` (`--no-tune:unskin` → `"unskinRigid":false`, `
 ## Phase 0 — Preflight
 
 ```bash
-unity pipeline list                                   # Editor running, Pipeline reachable, not in Safe Mode
-unity command editor_status --project-path "$PROJ"    # ready, not in Play mode (editor_stop if it is)
+unity pipeline editors                                # Editor running, Pipeline reachable, not in Safe Mode
+unity command editor status --project-path "$PROJ"    # ready, not in Play mode (editor.playmode stop if it is)
 mkdir -p "$PROJ/AgentScripts/bt-optimize" && cp "$SKILL_DIR"/scripts/*.cs "$PROJ/AgentScripts/bt-optimize/"
 mkdir -p "$QA" && cp "$SKILL_DIR"/scripts/qa/* "$QA/" && (cd "$QA" && npm install --silent)   # puppeteer-core, outside the Unity project
 bt_run BtCombine Preflight "[\"$SOURCE\"]"
-unity command bt_devserver_start --project-path "$PROJ"   # rerun after every domain reload — it stops the server
+unity command bt devserver_start --project-path "$PROJ"   # rerun after every domain reload — it stops the server
 ```
 
 Stop and report if: no Editor is reachable (`unity-exporter-cli.md` §6), the source does not exist, **any open scene has unsaved changes** (ask the user to save or discard — never do it for them, never open another scene over it), or `packSourceLightmapUVs=False` (their `CanvasTools.dll` predates the packing combiner; merging would split vertices — tell them to update, or continue with `--no-combine`). `mergesMirrored=False` is not a stop: mirrored pieces just stay separate (say so).
 
 ## Phase 1 — Measure the current export
 
-The exported source scene must be current: find `<exportRoot>/scenes/<source>.gltf` (`bt_status` → `exportRoot`; file names may be lower-cased). If it is missing or older than the source `.unity`, `unity command bt_export_level --scene "$SOURCE" --project-path "$PROJ" --timeout 3600` and record the duration.
+The exported source scene must be current: find `<exportRoot>/scenes/<source>.gltf` (`bt status` → `exportRoot`; file names may be lower-cased). If it is missing or older than the source `.unity`, `unity command bt export_level --scene "$SOURCE" --project-path "$PROJ" --timeout 3600` and record the duration.
 
 ```bash
 mkdir -p "$PROJ/.agents/optimize/$SRC_NAME/profile"
@@ -234,7 +239,7 @@ Read the JSON: `census` (engine, render size, meshes, materials, lights, shadow 
 ## Phase 2 — Survey and plan
 
 ```bash
-unity command open_scene --path "$SOURCE" --project-path "$PROJ"     # only when no open scene is dirty
+unity command scene open --path "$SOURCE" --project-path "$PROJ"     # only when no open scene is dirty
 bt_run BtOptimize Survey '[]'                                        # .agents/optimize/<source>/survey.md + .json
 bt_run BtOptimize Tune "$(arg "$(echo "$TUNE" | sed 's/}$/,"dryRun":true}/')")"   # tune-plan.md: every change, nothing changed
 bt_run BtCombine Analyze "$(arg "$MERGE")"                            # combine-plan.md (on the source: merges before tune unlocks)
@@ -262,12 +267,12 @@ Read the Apply output: every group's `verts a -> b` must be equal. A `WARNING �
 Light-mode changes, GI-flag changes and merged lightmap UVs all need one bake; a copied scene still points at the source's LightingData.
 
 ```bash
-bake() {   # never trust lighting_bake_status alone: it can say "completed" before the bake starts
+bake() {   # never trust lighting bake_status alone: it can say "completed" before the bake starts
   local started; started=$(date +%s)
-  unity command bake_lighting --confirm true --project-path "$PROJ"
-  node "$WAIT" cmd "unity command run_script --file AgentScripts/bt-optimize/BtOptimize.cs --entry BtOptimize.BakeState --args '[\"$started\"]' --project-path '$PROJ' --format json" \
+  unity command lighting bake --confirm true --project-path "$PROJ"
+  node "$WAIT" cmd "unity command script run --file AgentScripts/bt-optimize/BtOptimize.cs --entry BtOptimize.BakeState --args '[\"$started\"]' --project-path '$PROJ' --format json" \
     --match '"result": *"done' --fail '"result": *"(stopped|empty)' --interval 15 --timeout 5400 || return 1
-  unity command save_all --project-path "$PROJ"      # the bake assigns new LightingData; exports refuse a dirty scene
+  unity command editor save_all --project-path "$PROJ"      # the bake assigns new LightingData; exports refuse a dirty scene
 }
 bake                                                 # BakeState prints "done lightmaps=N probes=M lightmapped=R probeGroups=G data=<LightingData>"
 bt_run BtCombine CorrectDensity '[]'                 # after a merge: merged meshes get ~84-89% of their sources' texels; raise Scale In Lightmap
@@ -280,18 +285,18 @@ bt_run BtOptimize Verify "$(arg "$TUNE")"            # always: must end with pro
 
 ## Phase 5 — Unity side-by-side (browser poses, then LOD0 **and** LOD1)
 
-**First, the browser's pinned poses in Unity**, source and working copy. `PoseView` puts a capture camera named `BtOptimizePoseCamera` at a pose recorded by the profiler (position, rotation, vertical FOV; toolkit scenes keep Unity's coordinates), copying the main camera's URP data so post-processing matches. It renders above the scene's cameras by depth and never touches them, and it is never saved (DontSaveInEditor) — but it lives in the open scene until the scene is reopened, so **reopen the scene before exporting** (Phase 6's `open_scene` does). A DontSaveInEditor object survives `OpenScene`, so `PoseView` first destroys **every** pose camera the Editor holds (`Resources.FindObjectsOfTypeAll`, any scene or none, never an asset) — on entry and again after it opens the scene — so capturing two scenes in a row leaves exactly one pose camera, in the scene asked for. `Verify` and the camera comparison use the same lookup. VAT crowd members draw magenta in URP / HDRP Unity captures — compare them in the browser. Comparing these with the browser shots of the same poses tells you which side of the export a difference is on:
+**First, the browser's pinned poses in Unity**, source and working copy. `PoseView` puts a capture camera named `BtOptimizePoseCamera` at a pose recorded by the profiler (position, rotation, vertical FOV; toolkit scenes keep Unity's coordinates), copying the main camera's URP data so post-processing matches. It renders above the scene's cameras by depth and never touches them, and it is never saved (DontSaveInEditor) — but it lives in the open scene until the scene is reopened, so **reopen the scene before exporting** (Phase 6's `scene open` does). A DontSaveInEditor object survives `OpenScene`, so `PoseView` first destroys **every** pose camera the Editor holds (`Resources.FindObjectsOfTypeAll`, any scene or none, never an asset) — on entry and again after it opens the scene — so capturing two scenes in a row leaves exactly one pose camera, in the scene asked for. `Verify` and the camera comparison use the same lookup. VAT crowd members draw magenta in URP / HDRP Unity captures — compare them in the browser. Comparing these with the browser shots of the same poses tells you which side of the export a difference is on:
 
 ```bash
 python3 -c "import json; [print(p['atSeconds'],*p['pinned']['position'],*p['pinned']['rotation'],p['pinned']['fov']) for p in json.load(open('$PROJ/.agents/optimize/$SRC_NAME/profile/before-pinned.json'))['pins']]" > /tmp/poses.txt
 for scene in "$OUT" "$SOURCE"; do tag=$(basename "$scene" .unity)
   while read t px py pz qx qy qz qw fov; do
     bt_run BtOptimize PoseView "[\"$scene\",$px,$py,$pz,$qx,$qy,$qz,$qw,$fov]" >/dev/null
-    unity command capture_game_view --camera BtOptimizePoseCamera --width 1280 --height 720 --project-path "$PROJ" --result-only --timeout 300 \
+    unity command capture game_view --camera BtOptimizePoseCamera --width 1280 --height 720 --project-path "$PROJ" --result-only --timeout 300 \
       | python3 -c "import json,sys,base64; d=json.load(sys.stdin); d=json.loads(d) if isinstance(d,str) else d; open(sys.argv[1],'wb').write(base64.b64decode(d['base64']))" "$CAPS/unity_${tag}_pose${t}.png"
   done < /tmp/poses.txt
 done
-unity command eval "UnityEditor.SceneManagement.EditorSceneManager.OpenScene(\"$OUT\"); return \"ok\";" --project-path "$PROJ"
+unity command script eval "UnityEditor.SceneManagement.EditorSceneManager.OpenScene(\"$OUT\"); return \"ok\";" --project-path "$PROJ"
 ```
 
 Then the largest merges at LOD0 and forced LOD1:
@@ -300,13 +305,13 @@ Capture the spawn view, then the three largest merges at LOD0 and forced LOD1, i
 
 ```bash
 CAPS="$REPORT/captures"; mkdir -p "$CAPS"
-CAM=$(unity command eval 'return UnityEngine.Camera.main != null ? UnityEngine.Camera.main.name : "";' --project-path "$PROJ" --result-only | python3 -c "import json,sys; print(json.load(sys.stdin)['result'])")
-cap() { unity command capture_game_view --camera "$CAM" --width 1280 --height 720 --project-path "$PROJ" --result-only --timeout 300 \
+CAM=$(unity command script eval 'return UnityEngine.Camera.main != null ? UnityEngine.Camera.main.name : "";' --project-path "$PROJ" --result-only | python3 -c "import json,sys; print(json.load(sys.stdin)['result'])")
+cap() { unity command capture game_view --camera "$CAM" --width 1280 --height 720 --project-path "$PROJ" --result-only --timeout 300 \
   | python3 -c "import json,sys,base64; d=json.load(sys.stdin); d=json.loads(d) if isinstance(d,str) else d; open(sys.argv[1],'wb').write(base64.b64decode(d['base64']))" "$1"; }
 
 cap "$CAPS/unity_spawn_optimized.png"
-unity command open_scene --path "$SOURCE" --project-path "$PROJ"; cap "$CAPS/unity_spawn_source.png"
-unity command open_scene --path "$OUT" --project-path "$PROJ"
+unity command scene open --path "$SOURCE" --project-path "$PROJ"; cap "$CAPS/unity_spawn_source.png"
+unity command scene open --path "$OUT" --project-path "$PROJ"
 bt_run BtCombine QaPoints '[3]' > "$CAPS/points.txt"      # name|x|y|z|size of the largest merges (LOD clusters first)
 while IFS='|' read -r name x y z size; do
   [ -z "$name" ] && continue
@@ -318,7 +323,7 @@ while IFS='|' read -r name x y z size; do
     done
   done
 done < "$CAPS/points.txt"
-unity command open_scene --path "$OUT" --project-path "$PROJ"     # QaView never saves; reopening discards the QA camera
+unity command scene open --path "$OUT" --project-path "$PROJ"     # QaView never saves; reopening discards the QA camera
 ```
 
 Compare every pair: material, detail, baked shadows and brightness must match. **Expected** differences from baked practical lights: no specular glints from those lights, slightly different soft shadows — say so; anything darker, black or blotchy only at LOD1 is a lower-LOD lightmap problem; wrong at LOD0 is a probe or lightmap problem → exclude that merge (Phase 7 loop).
@@ -328,16 +333,16 @@ Compare every pair: material, detail, baked shadows and brightness must match. *
 Only with `--textures:ktx2` / `--resolution:css` (project-wide; previous values go to `.agents/optimize/exporter-settings-undo.txt`):
 
 ```bash
-unity command run_script --file AgentScripts/bt-optimize/BtOptimize.cs --entry BtOptimize.ExporterSettings --args '["ktx2","keep"]' --project-path "$PROJ" --format json
+unity command script run --file AgentScripts/bt-optimize/BtOptimize.cs --entry BtOptimize.ExporterSettings --args '["ktx2","keep"]' --project-path "$PROJ" --format json
 ```
 
 Recommend `--resolution:css` only when the profile is GPU-bound (FPS rises with `--toggles dpr`); on a CPU-bound scene it costs sharpness and buys nothing.
 
 ```bash
-unity command open_scene --path "$OUT" --project-path "$PROJ"                            # drops any pose / QA camera
+unity command scene open --path "$OUT" --project-path "$PROJ"                            # drops any pose / QA camera
 bt_run BtOptimize Verify "$(arg "$TUNE")"                                                # problems=0 before every export
-unity command bt_export_level --scene "$OUT" --project-path "$PROJ" --timeout 3600     # record the duration
-unity command bt_devserver_start --project-path "$PROJ"
+unity command bt export_level --scene "$OUT" --project-path "$PROJ" --timeout 3600     # record the duration
+unity command bt devserver_start --project-path "$PROJ"
 node "$QA/gltf-stats.mjs" <source.gltf> <optimized.gltf>            # .gz.gltf too (gunzipped by magic bytes); buffers on disk and uncompressed
 node "$QA/profile-browser.mjs" --scene <optimized>.gltf --times 10,20,30,45,60,75,90 --window 4 --out "$REPORT/profile/after-timeline.json"
 node "$QA/profile-browser.mjs" --scene <optimized>.gltf --poses "$PROJ/.agents/optimize/$SRC_NAME/profile/before-pinned.json" --toggles none --window 5 --settle 8 --cpuprofile true \
@@ -403,9 +408,9 @@ Reply in plain language with images, and write `$REPORT/report.md`. Both open wi
 | `FAILED: … Compilation Failed` from `bt_run` | Read the diagnostics; the toolkit DLL may be older than this skill (`UnityMeshSimplifier.MeshCombiner`, `UnityTools.GetMaxSimultaneousLights`, `EditorScriptComponent` must exist) |
 | Apply: "no Pack Source Lightmap UVs mode" | Update the Babylon Toolkit (`CanvasTools.dll`), or `--no-combine`; never accept bloat silently |
 | Apply: "already combined" | `--reset`, or continue from Phase 4 |
-| Bake never completes | `console --level error`; the GPU lightmapper may fall back to CPU — raise the deadline |
-| Export refuses: unsaved changes | `unity command save_all` after the bake |
-| Browser: connection refused | The dev server stops on every domain reload — `bt_devserver_start` again |
+| Bake never completes | `console get --level error`; the GPU lightmapper may fall back to CPU — raise the deadline |
+| Export refuses: unsaved changes | `unity command editor save_all` after the bake |
+| Browser: connection refused | The dev server stops on every domain reload — `bt devserver_start` again |
 | Profile numbers jump between windows | The view was still compiling (pin later) or a toggle was measured before `whenReadyAsync` settled |
 | Faster, but a merged area is darker in the browser only | Probe or light choice: lower `--spread` / `--cell`, or `--exclude` that container; then the control test |
 | A spinning or animated prop stands still in the browser | It is static: `Verify` lists it under "static but moves" — Tune's `unfreezeAnimated` clears it; re-export |
@@ -413,8 +418,8 @@ Reply in plain language with images, and write `$REPORT/report.md`. Both open wi
 | VAT crowd is magenta in Unity captures | Expected: the toolkit's VAT shader has no URP / HDRP pass in the Editor — judge it in the browser |
 | The game lost its post-processing / looks flat after the run | A camera was saved disabled: `Verify` compares every camera with the source; re-enable it, reopen, re-export |
 | A pruned caster's shadow is missing in a capture | Take it off the prune list, re-run `PruneShadowCasters` (it restores the original mode), re-bake |
-| `BakeState` keeps returning `stopped` | The bake never started or failed: `console --level error`, then `bake_lighting` again |
-| `BakeState` returns `empty` (`lightmaps=0` or `probes=0`) | The bake finished but wrote nothing: `console --level error` — an unsupported denoiser (OptiX on Apple silicon: set the Lighting Settings' denoisers to OpenImageDenoise, AO included), a GPU lightmapper that ran out of memory (lower the lightmap size or use the CPU lightmapper), or no lightmapped renderers left after a merge; fix it and bake again. Never export an empty bake |
+| `BakeState` keeps returning `stopped` | The bake never started or failed: `console get --level error`, then `lighting bake` again |
+| `BakeState` returns `empty` (`lightmaps=0` or `probes=0`) | The bake finished but wrote nothing: `console get --level error` — an unsupported denoiser (OptiX on Apple silicon: set the Lighting Settings' denoisers to OpenImageDenoise, AO included), a GPU lightmapper that ran out of memory (lower the lightmap size or use the CPU lightmapper), or no lightmapped renderers left after a merge; fix it and bake again. Never export an empty bake |
 | `Verify`: "lightmapped renderer points past the baked lightmaps" | The scene's LightingData is empty, stale or another scene's — bake again (`bake()`), then Verify |
 | `FAILED pin …: Timeline drifted` from `profile-browser` | Something resumed the director during the window (a seek or a script): re-run that pin; when it repeats, hold a time outside the moment that resumes it |
 | `gltf-stats`: `Unexpected token` on a `.gz.gltf` | An old copy of the tool: copy `scripts/qa/*` into `.agents/optimize/.qa-tools/` again (gzipped exports are read since this version) |

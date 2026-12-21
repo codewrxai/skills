@@ -37,12 +37,31 @@ function scratch(t) {
 /** Unity CLI 1.0.1 prints a `unity command` result bare on stdout. */
 const ok = (result) => JSON.stringify(result);
 /** The envelope the CLI's other subcommands (`projects create`, `pipeline …`) print on a failure. */
-const bad = (message) => JSON.stringify({ success: false, data: {}, errors: [{ message }] });
+const bad = (message) => JSON.stringify({ command: 'command', success: false, data: {}, errors: [{ message }] });
 
 /**
  * A fake Unity (and git, and npm) for the scaffold. Every call is recorded; `overrides(args, file)` may
  * answer a call first (return undefined to fall through to the happy path).
  */
+/**
+ * The Editor command a Unity CLI call runs, as one name (`['command', 'script', 'eval', …]` → `script eval`); '' for
+ * a listing (`--query`) or another subcommand.
+ * @param {string[]} args
+ * @returns {string}
+ */
+function commandOf(args) {
+  if (args[0] !== 'command') return '';
+  const words = [];
+  for (const arg of args.slice(1, 3)) {
+    if (arg.startsWith('-')) break;
+    words.push(arg);
+  }
+  return words.join(' ');
+}
+
+/** The inline C# of a `script eval` call: the argument after the group and the verb. */
+const inlineCodeOf = (args) => args[3];
+
 /** The `.cs` file a `script eval --file <path>` call evaluates, or undefined for inline code. */
 const evalFileOf = (args) => (args.includes('--file') ? args[args.indexOf('--file') + 1] : undefined);
 
@@ -59,17 +78,17 @@ function fakeScaffold({ overrides = () => undefined, writePackageJson = true } =
       fs.mkdirSync(path.join(dir, 'Assets'), { recursive: true });
       fs.mkdirSync(path.join(dir, 'ProjectSettings'), { recursive: true });
       fs.writeFileSync(path.join(dir, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.5.10f1\n');
-      return { stdout: JSON.stringify({ success: true, data: { path: dir, version: '6000.5.10f1' }, errors: [] }) };
+      return { stdout: JSON.stringify({ command: 'projects', success: true, data: { path: dir, version: '6000.5.10f1' }, errors: [] }) };
     }
     if (args[0] === 'pipeline' && args[1] === 'install') {
       const dir = args[args.indexOf('--project-path') + 1];
       fs.mkdirSync(path.join(dir, 'Packages'), { recursive: true });
       fs.writeFileSync(path.join(dir, 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.pipeline': '0.8.0-exp.1' } }));
-      return { stdout: JSON.stringify({ success: true, data: { alreadyInstalled: false }, errors: [] }) };
+      return { stdout: JSON.stringify({ command: 'pipeline', success: true, data: { alreadyInstalled: false }, errors: [] }) };
     }
     if (args[0] === 'pipeline' && args[1] === 'editors') {
       const instances = [...ready].map((p) => ({ projectPath: p, pipelineServer: { isReachable: true } }));
-      return { stdout: JSON.stringify({ success: true, data: { instances }, errors: [] }) };
+      return { stdout: JSON.stringify({ command: 'pipeline', success: true, data: { instances }, errors: [] }) };
     }
     if (args[0] === 'open') {
       ready.add(args[1]);
@@ -77,23 +96,23 @@ function fakeScaffold({ overrides = () => undefined, writePackageJson = true } =
     }
     if (args[0] === 'status') {
       const instances = [...ready].map((p) => ({ project: p, state: 'ready' }));
-      return { stdout: JSON.stringify({ success: true, data: { instances }, errors: [] }) };
+      return { stdout: JSON.stringify({ command: 'status', success: true, data: { instances }, errors: [] }) };
     }
     if (args[0] === 'command') {
       const dir = args[args.indexOf('--project-path') + 1];
-      if (args[1] === 'package add') return { stdout: ok({ status: 'in_progress' }) };
-      if (args[1] === 'package status') return { stdout: ok({ status: 'completed' }) };
-      if (args[1] === 'script eval' && evalFileOf(args) === BOOTSTRAP_CS) {
+      if (commandOf(args) === 'package add') return { stdout: ok({ status: 'in_progress' }) };
+      if (commandOf(args) === 'package status') return { stdout: ok({ status: 'completed' }) };
+      if (commandOf(args) === 'script eval' && evalFileOf(args) === BOOTSTRAP_CS) {
         if (writePackageJson) fs.writeFileSync(path.join(dir, 'package.json'), '{}');
         return { stdout: ok(writePackageJson ? 'packageJson=written exportRoot=Export' : 'packageJson=present') };
       }
-      if (args[1] === 'script eval' && evalFileOf(args) === NEWSCENE_CS) {
+      if (commandOf(args) === 'script eval' && evalFileOf(args) === NEWSCENE_CS) {
         fs.mkdirSync(path.join(dir, 'Assets', 'Scenes'), { recursive: true });
         fs.writeFileSync(path.join(dir, 'Assets', 'Scenes', 'Level01.unity'), '%YAML');
         return { stdout: ok('scene=Assets/Scenes/Level01.unity lighting=ok') };
       }
-      if (args[1] === 'script eval') {
-        const code = args[2];
+      if (commandOf(args) === 'script eval') {
+        const code = inlineCodeOf(args);
         if (code === EXPORTER_COMPILED_CS) return { stdout: ok('READY') };
         if (code.includes('new[]{"org.khronos.unitygltf","com.babylontoolkit.editor"}')) {
           return { stdout: ok('org.khronos.unitygltf=True; com.babylontoolkit.editor=True; ') };
@@ -123,12 +142,12 @@ function label(c) {
   if (a[0] === 'open') return `unity open (detached=${c.launched})`;
   if (a[0] === 'status') return 'unity status';
   if (a[0] === 'command' && a[1] === '--query') return `unity command --query ${a[2]}`;
-  if (a[0] === 'command' && a[1] === 'editor status') return 'unity editor status';
-  if (a[0] === 'command' && a[1] === 'package add') return `package add ${a[a.indexOf('--name') + 1]}`;
-  if (a[0] === 'command' && a[1] === 'package status') return 'package status';
-  if (a[0] === 'command' && a[1] === 'script eval' && evalFileOf(a)) return `eval --file ${path.basename(evalFileOf(a))}`;
-  if (a[0] === 'command' && a[1] === 'script eval') {
-    const code = a[2];
+  if (a[0] === 'command' && commandOf(a) === 'editor status') return 'unity editor status';
+  if (a[0] === 'command' && commandOf(a) === 'package add') return `package add ${a[a.indexOf('--name') + 1]}`;
+  if (a[0] === 'command' && commandOf(a) === 'package status') return 'package status';
+  if (a[0] === 'command' && commandOf(a) === 'script eval' && evalFileOf(a)) return `eval --file ${path.basename(evalFileOf(a))}`;
+  if (a[0] === 'command' && commandOf(a) === 'script eval') {
+    const code = inlineCodeOf(a);
     if (code === EXPORTER_COMPILED_CS) return 'eval exporter-compiled?';
     const add = /Client\.Add\("([^"]+)"\)/.exec(code);
     if (add) return `eval Client.Add ${add[1]}`;
@@ -202,10 +221,10 @@ test('create: the full scaffold in the Agent Reference order — git first, glTF
   const newCall = r.calls[1];
   assert.deepEqual(newCall.args, ['projects', 'create', 'ScaffoldCheck', '--output-dir', r.folder, '--no-cloud', '--format', 'json', '--non-interactive']);
   assert.equal(newCall.opts.timeoutMs, 1_800_000, 'projects create is waited for (long operation)');
-  for (const c of r.calls.filter((x) => x.args[1] === 'package add')) {
+  for (const c of r.calls.filter((x) => commandOf(x.args) === 'package add')) {
     assert.deepEqual(c.args.slice(c.args.indexOf('--')), ['--', '--name', c.args[c.args.indexOf('--name') + 1], '--confirm', 'true']);
   }
-  for (const c of r.calls.filter((x) => x.args[1] === 'script eval' && evalFileOf(x.args))) {
+  for (const c of r.calls.filter((x) => commandOf(x.args) === 'script eval' && evalFileOf(x.args))) {
     assert.deepEqual(c.args.slice(c.args.indexOf('--')), ['--', '--file', evalFileOf(c.args)], 'a .cs file is passed as --file after --');
   }
   assert.ok(r.calls.every((c) => !c.args.includes('--yes')));
@@ -220,6 +239,7 @@ test('create: the full scaffold in the Agent Reference order — git first, glTF
   assert.equal(r.final.result.ok, true);
   assert.match(r.final.result.text, /^Added the Unity Pipeline package \(com\.unity\.pipeline\) to "ScaffoldCheck"/);
   assert.match(r.final.result.text, /Created the Unity project "ScaffoldCheck" with Unity 6000\.5\.10f1/);
+  assert.match(r.final.result.text, /Ready to export with bt export_level\.$/);
   assert.match(r.final.result.text, /npm install: TypeScript installed/);
   assert.equal(r.final.result.project, 'ScaffoldCheck');
   assert.deepEqual(r.scaffoldCalls, [[true, r.root], [false, r.root]]);
@@ -267,8 +287,8 @@ test('create: package status "failed" on the toolkit package → the job fails n
   let adds = 0;
   const fake = fakeScaffold({
     overrides: (args) => {
-      if (args[0] === 'command' && args[1] === 'package add') adds += 1;
-      if (args[0] === 'command' && args[1] === 'package status' && adds === 2) {
+      if (args[0] === 'command' && commandOf(args) === 'package add') adds += 1;
+      if (args[0] === 'command' && commandOf(args) === 'package status' && adds === 2) {
         return { stdout: ok({ status: 'failed', error: 'Unable to add package [professionaledition.git]: git clone failed' }) };
       }
       return undefined;
@@ -288,7 +308,7 @@ test('create: package status "failed" on the toolkit package → the job fails n
 
 test('create: the exporter never compiles → step 6 fails after its 15 min bound (fake clock)', async (t) => {
   const fake = fakeScaffold({
-    overrides: (args) => (args[1] === 'script eval' && args[2] === EXPORTER_COMPILED_CS ? { stdout: ok('no') } : undefined),
+    overrides: (args) => (commandOf(args) === 'script eval' && inlineCodeOf(args) === EXPORTER_COMPILED_CS ? { stdout: ok('no') } : undefined),
   });
   const r = await create(t, { fake });
   assert.match(r.final.result.text, /Step 6\/10 \(Babylon Toolkit exporter compile\) failed: The exporter compile timed out after 15m00s\./);
@@ -306,9 +326,9 @@ test('create: a Pipeline without package add → Client.Add through eval, glTF f
   const fake = fakeScaffold({
     overrides: (args) => {
       // Unity CLI 1.0.1's real answers: an unknown command fails on stderr (exit 13); a listing is printed bare.
-      if (args[0] === 'command' && args[1] === 'package add') return { code: 13, stdout: '', stderr: JSON.stringify({ error: "No command named 'package add' is available.", candidates: [] }) };
+      if (args[0] === 'command' && commandOf(args) === 'package add') return { code: 13, stdout: '', stderr: JSON.stringify({ error: "No command named 'package add' is available.", candidates: [] }) };
       if (args[0] === 'command' && args[1] === '--query') return { stdout: JSON.stringify({ commands: [], count: 0, total: 0, offset: 0, limit: 200 }) };
-      if (args[1] === 'script eval' && /FindForAssetPath\("Packages\/[^/]+\/package\.json"\) != null \? "READY"/.test(args[2])) return { stdout: ok('READY') };
+      if (commandOf(args) === 'script eval' && /FindForAssetPath\("Packages\/[^/]+\/package\.json"\) != null \? "READY"/.test(inlineCodeOf(args))) return { stdout: ok('READY') };
       return undefined;
     },
   });
@@ -361,7 +381,7 @@ test('create with babylonToolkit false: a plain Unity project — no git, no Too
   assert.match(text, /^Added the Unity Pipeline package/);
   assert.match(text, /Created the plain Unity project "ScaffoldCheck" with Unity 6000\.5\.10f1, without the Babylon Toolkit,/);
   assert.match(text, /add the Unity web message package \(com\.codewrx\.webmessagebus\) as the Agent Reference's Unity Engine document says\.$/);
-  assert.doesNotMatch(text, /unitygltf|com\.babylontoolkit|npm|bt_export_level/);
+  assert.doesNotMatch(text, /unitygltf|com\.babylontoolkit|npm|bt export_level|bt_export_level/);
   const manifest = JSON.parse(fs.readFileSync(path.join(r.root, 'Packages', 'manifest.json'), 'utf8'));
   assert.deepEqual(Object.keys(manifest.dependencies), ['com.unity.pipeline']);
   assert.deepEqual(r.scaffoldCalls, [[true, r.root], [false, r.root]]);
@@ -377,7 +397,7 @@ test('create with babylonToolkit true is the same create as without the field', 
 test('create of a plain project waits until a new Editor runs code before it makes the scene', async (t) => {
   let refusals = 2;
   const fake = withoutGit((args) => {
-    if (args[2] !== 'return "READY";' || refusals === 0) return undefined;
+    if (inlineCodeOf(args) !== 'return "READY";' || refusals === 0) return undefined;
     refusals -= 1;
     return { code: 1, stdout: bad('Server Busy') };
   });
@@ -389,7 +409,7 @@ test('create of a plain project waits until a new Editor runs code before it mak
 
 test('create of a plain project that fails names its own step, keeps the project and can still name it', async (t) => {
   const fake = withoutGit((args) =>
-    args[1] === 'script eval' && evalFileOf(args) === NEWSCENE_CS ? { code: 1, stdout: bad('the scene could not be saved') } : undefined
+    commandOf(args) === 'script eval' && evalFileOf(args) === NEWSCENE_CS ? { code: 1, stdout: bad('the scene could not be saved') } : undefined
   );
   const r = await create(t, { babylonToolkit: false, fake });
   assert.equal(r.final.result.ok, false);

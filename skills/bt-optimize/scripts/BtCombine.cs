@@ -15,7 +15,7 @@ using UnityEngine.SceneManagement;
 /// bt-optimize merge stage. Decides which static meshes and LOD groups of the active scene can be merged without changing
 /// how the scene looks in Unity or in BabylonJS, writes the reasoning to .agents/optimize/&lt;scene&gt;/, and merges them with the
 /// Babylon Toolkit's MeshCombiner (Pack Source Lightmap UVs mode, so no vertex is split).
-/// Run every entry point with `unity command run_script --file &lt;this file&gt; --entry BtCombine.&lt;Method&gt;`.
+/// Run every entry point with `unity command script run --file &lt;this file&gt; --entry BtCombine.&lt;Method&gt;`.
 /// </summary>
 public static class BtCombine
 {
@@ -111,7 +111,7 @@ public static class BtCombine
         public List<string> advisories = new List<string>();
         public List<string> warnings = new List<string>();
 
-        /// <summary>Writes the record as JSON (flat arrays: JsonUtility drops lists of custom classes from run_script assemblies).</summary>
+        /// <summary>Writes the record as JSON (flat arrays: JsonUtility drops lists of custom classes from script run assemblies).</summary>
         public string ToJson()
         {
             var file = new RunFile
@@ -436,7 +436,7 @@ public static class BtCombine
     /// <summary>
     /// QA: opens a scene, aims its main camera at a world point from the given distance (Cinemachine disabled so it
     /// stays put), and forces every LOD group to forceLod (-1 = normal switching). Nothing is saved; capture with
-    /// capture_game_view --camera &lt;main camera&gt;, then reopen the working copy.
+    /// capture game_view --camera &lt;main camera&gt;, then reopen the working copy.
     /// </summary>
     public static string QaView(string scenePath, float x, float y, float z, float distance, int forceLod)
     {

@@ -53,7 +53,7 @@ when the lighting was hand-tuned or the user praises the current look, otherwise
 poses or tools — the defaults above are the answer.
 
 **Find these in the project before writing** (never ask): the scene path; whether its export is current
-(`bt_status` → `exportRoot`, `scenes/<scene>.gltf`); which web game code loads the export by name (search the web app
+(`bt status` → `exportRoot`, `scenes/<scene>.gltf`); which web game code loads the export by name (search the web app
 for the lower-cased scene file name) — the plan's last task points it at the optimized export, a one-line change; an
 earlier run's `.agents/optimize/<Scene>/` (survey, profiles, poses) to reuse; Animators, Timelines and crowds the
 survey names.

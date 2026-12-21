@@ -54,24 +54,24 @@ scenes; geometry, UVs, PBR maps, LODs and skinning for models.
 Run the gate, write the result to `.agents/gauntlet/<name>/pipeline.md`, and refuse to start if it fails.
 
 ```bash
-unity command bt_status --project-path "$PROJ"
+unity command bt status --project-path "$PROJ"
 ```
 
 | Must be true | Why it is fatal |
 |---|---|
 | `pro : True` | **Community silently drops Terrain**, every physics and collision block, the Animator state machine, AudioSource, NavMeshAgent, CharacterController, ParticleSystem, Canvas, VideoPlayer, **PostProcess volumes**, camera AA and **LOD groups**. The export still succeeds and still writes scene metadata — it just quietly omits them. See §0. |
 | An Editor is reachable | `unity command` needs a live Editor (§6). |
-| **The Editor can render the locked cameras** | In-loop evidence is a real Unity render. `-nographics` has no graphics device. With the URP **GPU Resident Drawer** on, camera captures showed **only the skybox** (a failed drawer registration hides every renderer). Run the Editor **with graphics** (copilot resident Editor, or a GUI Editor via `unity open` + `set_autotick --enable true`) and the drawer **off**: `unity command eval 'return RenderPathTools.DisableResidentDrawerReport();'` (the §4B bootstrap does it). Verify on round 1 that the snapshot shows **scene geometry**, not just sky. |
+| **The Editor can render the locked cameras** | In-loop evidence is a real Unity render. `-nographics` has no graphics device. With the URP **GPU Resident Drawer** on, camera captures showed **only the skybox** (a failed drawer registration hides every renderer). Run the Editor **with graphics** (copilot resident Editor, or a GUI Editor via `unity open` + `editor set_auto_tick --enabled true`) and the drawer **off**: `unity command script eval 'return RenderPathTools.DisableResidentDrawerReport();'` (the §4B bootstrap does it). Verify on round 1 that the snapshot shows **scene geometry**, not just sky. |
 | All three packages installed | `com.unity.pipeline` + `org.khronos.unitygltf` + `com.babylontoolkit.editor` (§4.1). |
 | Scene Exporter bootstrap has run | Seeds layers, FreeImage, shader list and root namespace, and writes `package.json` (§5.1). Headless is fine: the `bt-bootstrap.cs` script (§4B) replicates the panel's `OnEnable`. |
 | `npm install` run in the project root | Any build with `CompileProjectScript` needs the local `tsc` (§5.2). |
-| `unity list --format json \| grep bt_` returns the eight `bt_*` commands | The shipped CLI bridge (`com.babylontoolkit.editor` 9.22.3+, §11). If empty: `recompile` + `recompile_status`. |
+| `unity command --query bt --project-path "$PROJ"` lists the `bt` commands (`bt status`, `bt export_level`, …) | The toolkit's CLI commands (Unity Exporter CLI §11; a toolkit built for Pipeline 1.0+ — older ones register `bt_<name>`). If empty: `script recompile` + `script recompile_status`. |
 | `baking : False` | A lightmap bake in progress hard-blocks every export. |
 
 The combined three-things check from §0, worth running verbatim:
 
 ```bash
-unity command eval 'string r = UnityTools.GetRootPath();
+unity command script eval 'string r = UnityTools.GetRootPath();
 return "pro="   + ToolkitManager.IsPro()
      + " tsc="  + System.IO.File.Exists(System.IO.Path.Combine(r, CanvasTools.CVPanel.TscLocalPath))
      + " scene=" + UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path;' \
@@ -101,7 +101,7 @@ Editor version: 6000.5.10f1
 Toolkit       : 9.22.3   licence: professional
 Scene         : Assets/Scenes/Level01.unity     <- authored, rendered and judged here
 Export root   : /abs/path/UnityProject/Export
-Dev server    : http://localhost:8888   (started via bt_devserver_start)
+Dev server    : http://localhost:8888   (started via bt devserver_start)
 Player page   : /index.html?scene=Level01.gltf  (needs a web-project build — § 6.B)
 Bake tier     : preview | production
 Capture mode  : unity-snapshot (in-loop)  ·  export+browser (milestone checkpoints)
@@ -122,14 +122,14 @@ sync; raw file edits cannot.
 
 ```bash
 # builders: a real .cs file (using directives allowed), run with a long timeout — Unity Editor Commands §5.1
-unity command run_script --file AgentScripts/Round12Lighting.cs --entry Round12Lighting.Build \
-  --timeout_ms 300000 --timeout 300 --project-path "$PROJ" --format json
-# one-liners: unity command eval '...'   (no using directives; ~5 s main-thread limit)
+unity command script run --file AgentScripts/Round12Lighting.cs --entry Round12Lighting.Build \
+  --timeout 300 --project-path "$PROJ" --format json          # --timeout is in seconds
+# one-liners: unity command script eval '...'   (--timeout seconds, default 30)
 ```
 
-Prefer the typed commands (`create_gameobject`, `set_component_properties`, `set_lighting_settings`,
-`bake_lighting`, `create_animator_controller`, …) where one exists. Check `data.result.success` on
-`run_script` — a compile error still returns an outer `success: true`.
+Prefer the typed commands (`gameobject create`, `component set_properties`, `lighting set_settings`,
+`lighting bake`, `animation.animator create_controller`, …) where one exists. A `script run` compile error or exception exits non-zero (6)
+with the diagnostics or stack trace on stderr — check the exit code.
 
 > ⚠️ **Never hand-edit `.unity`, `.prefab` or `.asset` YAML while a live Editor is reachable.** fileIDs and
 > GUIDs are easy to get wrong, the Editor will not see the change until a reimport, and it is very easy to
@@ -204,9 +204,9 @@ After every Blender write, refresh Unity and confirm the GUID survived:
 cp "$FBX" "$FBX.bak"
 blender --background --factory-startup --python-exit-code 1 \
         --python /tmp/round-07-bevels.py -- "$FBX" "$FBX"     # same path in and out
-unity command eval 'UnityEditor.AssetDatabase.Refresh(UnityEditor.ImportAssetOptions.ForceSynchronousImport); return "ok";' --project-path "$PROJ"
+unity command script eval 'UnityEditor.AssetDatabase.Refresh(UnityEditor.ImportAssetOptions.ForceSynchronousImport); return "ok";' --project-path "$PROJ"
 
-unity command eval 'string p="Assets/Models/mech.fbx";
+unity command script eval 'string p="Assets/Models/mech.fbx";
 var i=(UnityEditor.ModelImporter)UnityEditor.AssetImporter.GetAtPath(p);
 return UnityEditor.AssetDatabase.AssetPathToGUID(p) + " rig=" + i.animationType + " scale=" + i.globalScale;' \
   --project-path "$PROJ"
@@ -319,9 +319,9 @@ Two modes. **Almost every round uses mode A.**
 #### 1. Bake
 
 ```bash
-unity command bake_lighting --project-path "$PROJ"
-until unity command lighting_bake_status --project-path "$PROJ" --result-only 2>/dev/null | grep -q completed; do sleep 5; done
-unity command save_scene --project-path "$PROJ"
+unity command lighting bake --project-path "$PROJ"
+until unity command lighting bake_status --project-path "$PROJ" --result-only 2>/dev/null | grep -q completed; do sleep 5; done
+unity command scene save --project-path "$PROJ"
 ```
 
 (`--result-only` prints the status as a JSON-encoded string — match `completed` without quotes.)
@@ -335,18 +335,17 @@ entirely on rounds that change nothing GI-dependent (a roughness tweak, a prop m
 #### 2. Snapshot the locked camera
 
 Render the actual camera through the actual pipeline, straight to a PNG (§ 1). No export, no server, no
-browser. `capture_game_view` renders a named camera through URP; without `--save_path` it returns the PNG
-inline, so decode it to wherever the evidence lives (a `--save_path` would land under `Assets/` and be imported):
+browser. `capture game_view --camera <name>` renders that camera through URP; `--output-path` writes the PNG
+anywhere (absolute, or relative to the project root, never imported):
 
 ```bash
-unity command capture_game_view --camera gauntlet_hero --width 1920 --height 1080 \
-  --project-path "$PROJ" --result-only | jq -r .base64 | base64 -d \
-  > ".agents/gauntlet/<name>/evidence/round-12-p7-hero.png"
+unity command capture game_view --camera gauntlet_hero --width 1920 --height 1080 \
+  --output-path "$PWD/.agents/gauntlet/<name>/evidence/round-12-p7-hero.png" --project-path "$PROJ"
 file ".agents/gauntlet/<name>/evidence/round-12-p7-hero.png"      # PNG image data, 1920 x 1080
 ```
 
-> Do not hand-roll `Camera.Render()` into a `RenderTexture` from `eval`: under URP in a batch Editor that
-> wrote an **all-black** frame, while `capture_game_view` of the same camera rendered the lit scene
+> Do not hand-roll `Camera.Render()` into a `RenderTexture` from `script eval`: under URP in a batch Editor that
+> wrote an **all-black** frame, while `capture game_view` of the same camera rendered the lit scene
 > (verified, Unity 6000.5.10f1).
 
 Repeat per locked camera. **Look at the image** — an empty file means no graphics device, and a sky-only
@@ -418,8 +417,8 @@ default.
 #### Game level (the default)
 
 ```bash
-unity command bt_export_level --scene Assets/Scenes/Level01.unity --geometryOnly false --project-path "$PROJ" --timeout 900
-unity command bt_devserver_start --project-path "$PROJ"
+unity command bt export_level --scene Assets/Scenes/Level01.unity --geometryOnly false --project-path "$PROJ" --timeout 900
+unity command bt devserver_start --project-path "$PROJ"
 jq '.scenes[0].extras.metadata
     | {license, renderpipeline, lightmapbakemode, shadowmaskmode, skybox, lightprobes, navigation,
        ambientlighting, ambientskymode, exposure, tonemapping, fogmode, sunposition}' \
@@ -436,7 +435,7 @@ asset-specific is required.
 For a standalone reusable asset — a prop instantiated many times at runtime, or one shared across levels:
 
 ```bash
-unity command bt_export_prefab --paths "Props/Mech" --filename mech \
+unity command bt export_prefab --paths "Props/Mech" --filename mech \
   --folder "$PROJ/Export/containers" --metadata true --project-path "$PROJ"
 ```
 
@@ -451,11 +450,11 @@ given with no `scenes/` subfolder. Correct for a container; wrong for anything m
   `nodes[i].extras.metadata.components`. Neither is at the document root.
 - **Always pass `--scene`** on a level export. A fresh Editor session opens the *template's* default scene
   and would silently export that one (§8.1).
-- `bt_export_level` throws on `EditorApplication.isCompiling` and on `Lightmapping.isRunning`.
+- `bt export_level` throws on `EditorApplication.isCompiling` and on `Lightmapping.isRunning`.
 - `BuildProject` calls `SaveOpenScenes()` and `SaveSettings()` — **anything you toggle in memory is persisted
   to disk.** Snapshot and restore, as the shipped bridge does for `geometryOnly`.
-- ⚠️ `bt_export_level` defaults to `--geometryOnly true`, which skips the web-project emit — so
-  `/index.html` 404s. Run `bt_build_project` (or `--geometryOnly false`) once so the player page exists, or
+- ⚠️ `bt export_level` defaults to `--geometryOnly true`, which skips the web-project emit — so
+  `/index.html` 404s. Run `bt build_project` (or `--geometryOnly false`) once so the player page exists, or
   point your own BabylonJS loader at the raw `scenes/*.gltf` URL. Decide at the round-1 checkpoint and record
   it in `pipeline.md`.
 
@@ -581,7 +580,7 @@ for the toolkit instead of re-authoring the scene around it.
 | Every scene reference to a model broke | wrote to a new path, or delete-then-recreate | edit in place; never remove the `.meta` |
 | Model imports at 1/100 scale or on its side | FBX unit mismatch, or a generated asset's orientation | `transform_apply` after fixing scale/rotation |
 | Unity Hub cannot open the project | copilot mode leaves a resident Editor holding the lock | `bt-stop-editor.sh <ProjectPath>` (§4B.3) |
-| `unity command` cannot connect | Safe Mode, a sandboxed shell blocking loopback, or several Editors (`AMBIGUOUS_EDITOR`) | `unity pipeline list`; pass `--project-path`; gate on `unity command` |
+| `unity command` cannot connect | Safe Mode, a sandboxed shell blocking loopback, or several Editors (`AMBIGUOUS_EDITOR`) | `unity pipeline editors`; pass `--project-path`; gate on `unity command` |
 | Snapshot shows only the sky | The URP GPU Resident Drawer is on | `RenderPathTools.DisableResidentDrawerReport()` (reloads the scene) — § 1 |
 | A Baked light "missing" from the export | Expected — Baked lights cross as lightmaps + light probes | Nothing to fix; but its **children** were skipped too — never parent under a Baked light |
 | Dynamic objects flat in the browser | No light-probe network: no active `SceneController`, ambient not Skybox, no IBL bake, or no probe group | Fix and re-bake (Recipes §5) |

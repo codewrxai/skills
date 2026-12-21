@@ -1,8 +1,8 @@
-CODEWRX: Bolt Desktop Agent (2.0.2)
+CODEWRX: Bolt Desktop Agent (3.1.1)
 
 The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 
-It is multi-platform: it builds web games on four game platforms — BabylonJS (the default, with the Babylon Toolkit runtime and its Unity exporter), ThreeJS, Unreal Engine WASM and Unity WebGL (WASM). Universal [Agent Skills](https://agentskills.io): the `bt-` prefix stands for bolt.diy, the custom harness codewrx.ai is built on, and where a skill or one of its modes is specific to one game platform, its description says so.
+It is multi-platform: it builds web games on four game platforms — BabylonJS (the default, with the Babylon Toolkit runtime and its Unity exporter), Phaser, ThreeJS, Unreal Engine WASM and Unity WebGL (WASM). Universal [Agent Skills](https://agentskills.io): the `bt-` prefix stands for bolt.diy, the custom harness codewrx.ai is built on, and where a skill or one of its modes is specific to one game platform, its description says so.
 Each `SKILL.md` follows the open standard, so the **same file works unchanged** in Claude Code, Codex CLI, and GitHub Copilot.
 
 ## Install
@@ -74,8 +74,12 @@ The persona names the local folder and keeps GitHub as the fallback for any file
 Claude Code asks before reading outside the project, so a global install adds one read-only rule —
 `Read(~/.claude/toolkit/reference/**)` — to `~/.claude/settings.json` (uninstall removes it, and only if
 the installer added it). A global Claude Code install also trusts the toolkit's Unity bridge commands with
-`Bash(unity command bt_*)`, so `bt_status`, `bt_build_project`, `bt_export_level`, `bt_devserver_start` and the rest
-run without a prompt — and are not refused as a "deploy" in auto mode. Uninstall removes it the same way. It also adds a Claude Code `PreToolUse` hook on `Bash` that blocks a `sleep N` of 3 seconds
+two rules, so they run without a prompt and are not refused as a "deploy" in auto mode:
+`Bash(unity command bt *)` covers the Unity Pipeline 1.x `bt` command group (`bt status`, `bt build_project`,
+`bt export_level`, `bt devserver_start` and the rest), and `Bash(unity command bt_*)` is a transition rule for
+toolkit builds on Pipeline 0.x, which still register the flat `bt_<name>` commands — it goes away one release after
+the toolkit ships the `bt` group. `codewrx update` adds whichever rule is missing, so an older install gains the new
+one, and uninstall removes both the same way. It also adds a Claude Code `PreToolUse` hook on `Bash` that blocks a `sleep N` of 3 seconds
 or more — inside `until` / `while` loops too — and points the agent at the Agent Reference's `wait.mjs`, which waits
 for a port, URL, file, log line or command output instead; uninstall removes only that hook. `codewrx doctor` checks that every local link resolves and says when GitHub has a
 newer Reference.

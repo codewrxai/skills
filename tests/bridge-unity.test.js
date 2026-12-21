@@ -31,8 +31,33 @@ function unityProject(t, extra = {}) {
   return { key: 'k1', name: path.basename(root), root, toolkitVersion: '9.28.0', productGuid: 'f'.repeat(32), ...extra };
 }
 
+/** The most words a command name takes on the command line: a group and a verb. */
+const MAX_COMMAND_WORDS = 2;
+
+/**
+ * The Editor command a Unity CLI call runs, as one name: `['command', 'scene', 'list_open', '--project-path', …]` →
+ * `scene list_open`, `['command', 'set_transform', '--project-path', …]` → `set_transform`; '' for a listing
+ * (`--query`) or another subcommand. The helper always puts the CLI's options right after the name.
+ * @param {string[]} args
+ * @returns {string}
+ */
+function commandOf(args) {
+  if (args[0] !== 'command') return '';
+  const words = [];
+  for (const arg of args.slice(1, 1 + MAX_COMMAND_WORDS)) {
+    if (arg.startsWith('-')) break;
+    words.push(arg);
+  }
+  return words.join(' ');
+}
+
+/** An earlier 1.x CLI's envelope around a command result. */
 const envelope = (result, success = true, errors = []) =>
   JSON.stringify({ success, command: 'command', data: { result }, errors, warnings: [] });
+/** A `unity command --query` listing as CLI 1.3.0 prints it: bare. */
+const bareListing = (commands) => JSON.stringify({ commands, count: commands.length, total: commands.length, offset: 0, limit: 200 });
+/** The same listing in an earlier 1.x CLI's envelope. */
+const envelopeListing = (commands) => JSON.stringify({ success: true, command: 'command', data: { commands }, errors: [] });
 
 /**
  * A fake runProcess: `answer(args)` returns a partial RunResult (or throws); every call is recorded.
@@ -99,11 +124,11 @@ async function run(t, op, { extra, answer, project, api, automation, noScripts, 
 const final = (events) => events.find((e) => e.type === 'final');
 const refused = (events) => events.find((e) => e.type === 'refused');
 
-test('set_transform → command args, --project-path P, never --yes', async (t) => {
-  const { P, calls, events } = await run(t, { kind: 'unity.command', name: 'set_transform', params: { target: '/A', position: [0, 1, 0] } });
+test('gameobject set_transform → group and verb as two args, --project-path P, never --yes', async (t) => {
+  const { P, calls, events } = await run(t, { kind: 'unity.command', name: 'gameobject set_transform', params: { target: '/A', position: [0, 1, 0] } });
   assert.equal(calls.length, 1);
   const args = calls[0].args;
-  assert.deepEqual(args.slice(0, 2), ['command', 'set_transform']);
+  assert.deepEqual(args.slice(0, 3), ['command', 'gameobject', 'set_transform']);
   // The command's params ride after `--`, so none can become an option of the CLI itself (D41).
   const dd = args.indexOf('--');
   assert.deepEqual(args.slice(dd + 1), ['--target', '/A', '--position', '[0,1,0]']);
@@ -139,16 +164,16 @@ test('unity.cli projects info|verify|clean|upgrade and test → the project as a
   // control: a positional the model already gave is not doubled
   const own = await run(t, { kind: 'unity.cli', args: ['projects', 'info', 'Other'] });
   assert.deepEqual(own.calls[0].args.slice(0, 4), ['projects', 'info', 'Other', '--format']);
-  // control: `list` takes the option
-  const list = await run(t, { kind: 'unity.cli', args: ['list'] });
-  assert.equal(list.calls[0].args[list.calls[0].args.indexOf('--project-path') + 1], list.P.root);
+  // control: `recompile` takes the option (the removed `list` verb no longer does)
+  const recompile = await run(t, { kind: 'unity.cli', args: ['recompile', '--strict'] });
+  assert.equal(recompile.calls[0].args[recompile.calls[0].args.indexOf('--project-path') + 1], recompile.P.root);
 });
 
 test('unity.list with ≤ 5 matches also fetches --detail full and prints each parameter (T24-2); > 5 stays compact (control)', async (t) => {
-  const listEnv = (commands) => JSON.stringify({ success: true, data: { commands }, errors: [] });
-  const compact = [{ name: 'set_transform', description: 'Set a transform' }];
+  const compact = [{ command: 'gameobject set_transform', name: 'set_transform', description: 'Set a transform' }];
   const full = [
     {
+      command: 'gameobject set_transform',
       name: 'set_transform',
       description: 'Set a transform',
       parameters: [
@@ -157,42 +182,46 @@ test('unity.list with ≤ 5 matches also fetches --detail full and prints each p
       ],
     },
   ];
-  const narrow = await run(t, { kind: 'unity.list', query: 'transform' }, {
-    answer: (args) => ({ stdout: listEnv(args[args.indexOf('--detail') + 1] === 'full' ? full : compact) }),
-  });
-  assert.deepEqual(narrow.calls.map((c) => c.args[c.args.indexOf('--detail') + 1]), ['compact', 'full']);
-  const text = final(narrow.events).result.text;
-  assert.ok(text.includes('--target <String> (required) — Hierarchy path'), text);
-  assert.ok(text.includes('--space <String> (optional, default "world") — world or local'), text);
-  const many = Array.from({ length: 6 }, (_, i) => ({ name: `c${i}`, description: 'd' }));
-  const wide = await run(t, { kind: 'unity.list', query: 'c' }, { answer: () => ({ stdout: listEnv(many) }) });
-  assert.equal(wide.calls.length, 1);
-  assert.ok(!final(wide.events).result.text.includes('--'));
+  // CLI 1.3.0 prints the listing bare; an earlier 1.x CLI in the envelope — both read the same.
+  for (const listEnv of [bareListing, envelopeListing]) {
+    const narrow = await run(t, { kind: 'unity.list', query: 'transform' }, {
+      answer: (args) => ({ stdout: listEnv(args[args.indexOf('--detail') + 1] === 'full' ? full : compact) }),
+    });
+    assert.deepEqual(narrow.calls.map((c) => c.args[c.args.indexOf('--detail') + 1]), ['compact', 'full']);
+    const text = final(narrow.events).result.text;
+    assert.ok(text.includes('gameobject set_transform — Set a transform'), text);
+    assert.ok(text.includes('--target <String> (required) — Hierarchy path'), text);
+    assert.ok(text.includes('--space <String> (optional, default "world") — world or local'), text);
+    const many = Array.from({ length: 6 }, (_, i) => ({ command: `group c${i}`, name: `c${i}`, description: 'd' }));
+    const wide = await run(t, { kind: 'unity.list', query: 'c' }, { answer: () => ({ stdout: listEnv(many) }) });
+    assert.equal(wide.calls.length, 1);
+    assert.ok(!final(wide.events).result.text.includes('--'));
+  }
 });
 
-test('bt_export_level with a dirty open scene → refused naming it, and no export call', async (t) => {
-  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, {
+test('bt export_level with a dirty open scene → refused naming it, and no export call', async (t) => {
+  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, {
     answer: (args) =>
-      args[1] === 'scene list_open' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: true }] }) } : { stdout: envelope({}) },
+      commandOf(args) === 'scene list_open' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: true }] }) } : { stdout: envelope({}) },
   });
   const r = refused(events);
   assert.ok(r && r.reason.includes('Assets/A.unity'));
-  assert.ok(r.reason.includes('save_all'));
-  assert.ok(!calls.some((c) => c.args[1] === 'bt_export_level'));
+  assert.ok(r.reason.includes('unity_command editor save_all'), r.reason);
+  assert.ok(!calls.some((c) => commandOf(c.args) === 'bt export_level'));
   assert.ok(!events.some((e) => e.type === 'started'));
 });
 
 test('an unreadable open-scene list refuses the export with the reason', async (t) => {
-  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, {
-    answer: (args) => (args[1] === 'scene list_open' ? { code: 1, stdout: '', stderr: 'No Unity Editor is running' } : { stdout: envelope({}) }),
+  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, {
+    answer: (args) => (commandOf(args) === 'scene list_open' ? { code: 1, stdout: '', stderr: 'No Unity Editor is running' } : { stdout: envelope({}) }),
   });
   assert.ok(refused(events).reason.includes('No Unity Editor is running'));
-  assert.ok(!calls.some((c) => c.args[1] === 'bt_export_level'));
+  assert.ok(!calls.some((c) => commandOf(c.args) === 'bt export_level'));
 });
 
 test('unity.editor close also runs the unsaved-work guard', async (t) => {
   const { calls, events } = await run(t, { kind: 'unity.editor', action: 'close' }, {
-    answer: (args) => (args[1] === 'scene list_open' ? { stdout: envelope({ scenes: [{ name: 'Main', dirty: true }] }) } : { stdout: envelope({}) }),
+    answer: (args) => (commandOf(args) === 'scene list_open' ? { stdout: envelope({ scenes: [{ name: 'Main', dirty: true }] }) } : { stdout: envelope({}) }),
   });
   assert.ok(refused(events).reason.includes('Main'));
   assert.ok(!calls.some((c) => c.args[0] === 'close'));
@@ -213,7 +242,7 @@ test('run_script: outer success true but data.result.success false → ok false;
     }
   );
   assert.equal(sawFile, true);
-  assert.equal(calls[0].args[1], 'script run');
+  assert.equal(commandOf(calls[0].args), 'script run');
   assert.equal(calls[0].args[calls[0].args.indexOf('--entry') + 1], 'S.Run');
   assert.equal(final(events).result.ok, false);
   assert.equal(fs.existsSync(path.join(P.root, '.bridge', 'scripts', 'job1.cs')), false);
@@ -231,7 +260,7 @@ test('a capture → image.base64 set, and the scratch PNG is removed', async (t)
   assert.equal(f.ok, true);
   assert.equal(f.image.base64, png.toString('base64'));
   assert.equal(f.image.mimeType, 'image/png');
-  assert.equal(calls[0].args[1], 'capture game_view');
+  assert.equal(commandOf(calls[0].args), 'capture game_view');
   assert.equal(calls[0].args[calls[0].args.indexOf('--width') + 1], '512');
   assert.ok(!calls[0].args.includes('--view'), 'the view is chosen by the command name, not a parameter');
   assert.equal(fs.existsSync(path.join(P.root, '.bridge', 'out', 'job1.png')), false);
@@ -246,7 +275,7 @@ test('a capture over the image cap retries once at half size, then fails "captur
     },
   });
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].args[1], 'capture scene_view');
+  assert.equal(commandOf(calls[0].args), 'capture scene_view');
   assert.equal(calls[1].args[calls[1].args.indexOf('--width') + 1], '512');
   assert.equal(final(events).result.text, 'capture too large');
 });
@@ -294,7 +323,7 @@ test('D58 control: Allow scripts on and no --no-scripts → the script runs', as
 
 test('toolkit 9.12.0 + bt_status → refused with the upgrade sentence', async (t) => {
   const project = unityProject(t, { toolkitVersion: '9.12.0' });
-  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_status', params: {} }, { project });
+  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt status', params: {} }, { project });
   assert.ok(refused(events).reason.includes('older than 9.25.1'));
   assert.equal(calls.length, 0);
 });
@@ -320,10 +349,11 @@ test('a long command gets the 1800 s timeouts', async (t) => {
 
 test('screenshot with no output → P/.bridge/out/<jobId>.png; a path param resolves under P', async (t) => {
   const a = await run(t, { kind: 'unity.command', name: 'screenshot', params: {} });
-  assert.equal(a.calls[0].args[1], 'capture game_view', 'the pre-1.0.1 name is renamed');
+  assert.equal(commandOf(a.calls[0].args), 'capture game_view', 'the pre-1.0.1 name is renamed');
   assert.equal(a.calls[0].args[a.calls[0].args.indexOf('--output-path') + 1], path.join(a.P.root, '.bridge', 'out', 'job1.png'));
-  const b = await run(t, { kind: 'unity.command', name: 'save_scene_as', params: { save_path: 'Assets/B.unity' } });
-  assert.equal(b.calls[0].args[b.calls[0].args.indexOf('--save_path') + 1], path.join(b.P.root, 'Assets', 'B.unity'));
+  const b = await run(t, { kind: 'unity.command', name: 'capture_game_view', params: { save_path: 'Shots/B.png' } });
+  assert.equal(commandOf(b.calls[0].args), 'capture game_view');
+  assert.equal(b.calls[0].args[b.calls[0].args.indexOf('--output-path') + 1], path.join(b.P.root, 'Shots', 'B.png'));
 });
 
 test('an unsafe path param is refused before anything runs', async (t) => {
@@ -400,6 +430,21 @@ test('discovery: an embedded toolkit (file: lock entry) is read from its own pac
   assert.equal(found.cli, undefined);
 });
 
+/** The toolkit's dev-server commands as the Editor lists them when the toolkit registers the `bt` group. */
+const GROUP_TOOLKIT_LISTING = bareListing([
+  { command: 'bt devserver_start', name: 'devserver_start', group: 'bt', description: 'Start the toolkit dev web server' },
+  { command: 'bt devserver_status', name: 'devserver_status', group: 'bt', description: 'Server state, root, ports' },
+]);
+
+/**
+ * A probe's runProcess: the toolkit-form listing (`--query`) answers the `bt` group; every other call answers `answer`.
+ * @param {(args: string[]) => object} answer
+ */
+const probeRunProcess = (answer) => async (_file, args) => {
+  const printed = args.includes('--query') ? { stdout: GROUP_TOOLKIT_LISTING } : answer(args);
+  return { code: 0, stdout: '', stderr: '', timedOut: false, aborted: false, ...printed };
+};
+
 test('devServer probe: key : value lines → origin + scenes; any error → running:false', async (t) => {
   const root = fs.realpathSync(scratch(t));
   const exportDir = path.join(root, 'export');
@@ -407,9 +452,15 @@ test('devServer probe: key : value lines → origin + scenes; any error → runn
   for (const n of ['Level01.gltf', 'Level02.glb', 'Level01.bin']) fs.writeFileSync(path.join(exportDir, 'scenes', n), '');
   const text = `started   : True\nsupported : True\nroot      : ${exportDir}\nport      : 8888\nproject   : Babylon Toolkit\nlisten    : all`;
   const project = { root, toolkitVersion: '9.28.0' };
-  const ok = await probeDevServer({ cli: CLI, project, runProcess: async () => ({ code: 0, stdout: JSON.stringify(text), stderr: '', timedOut: false }) });
+  const statusCalls = [];
+  const ok = await probeDevServer({
+    cli: CLI,
+    project,
+    runProcess: probeRunProcess((args) => (statusCalls.push(args), { stdout: JSON.stringify(text) })),
+  });
   assert.deepEqual(ok, { running: true, origin: 'http://localhost:8888', project: 'Babylon Toolkit', listen: 'all', scenes: ['Level01.gltf', 'Level02.glb'] });
-  const stopped = await probeDevServer({ cli: CLI, project, runProcess: async () => ({ code: 0, stdout: 'started : False\nport : 0', stderr: '', timedOut: false }) });
+  assert.deepEqual(statusCalls[0].slice(0, 3), ['command', 'bt', 'devserver_status']);
+  const stopped = await probeDevServer({ cli: CLI, project, runProcess: probeRunProcess(() => ({ stdout: 'started : False\nport : 0' })) });
   assert.deepEqual(stopped, { running: false });
   const broken = await probeDevServer({ cli: CLI, project, runProcess: async () => { throw new Error('x'); } });
   assert.deepEqual(broken, { running: false });
@@ -429,43 +480,45 @@ function fakeApi(answer) {
 }
 
 const exportAnswer = (args) =>
-  args[1] === 'scene list_open' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: false }] }) } : { stdout: envelope({ ok: true }) };
+  commandOf(args) === 'scene list_open' ? { stdout: envelope({ scenes: [{ path: 'Assets/A.unity', isDirty: false }] }) } : { stdout: envelope({ ok: true }) };
 
 test('automation: the grant is handed to Unity BEFORE the export, and never appears in events or results', async (t) => {
   const GRANT = 'g-secret-grant-token';
   const api = fakeApi(() => ({ status: 200, body: { grant: GRANT, expiresAt: Date.now() + 12 * 3600_000 } }));
   const automation = createAutomation();
-  const { calls, events, log } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, { api, automation, answer: exportAnswer });
+  const { calls, events, log } = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, { api, automation, answer: exportAnswer });
   assert.equal(api.posts.length, 1);
   assert.equal(api.posts[0].path, '/api/bridge/grant');
   assert.equal(api.posts[0].body.productGuid, 'f'.repeat(32));
-  const iGrant = calls.findIndex((c) => c.args[1] === 'bt_automation');
-  const iExport = calls.findIndex((c) => c.args[1] === 'bt_export_level');
+  const iGrant = calls.findIndex((c) => commandOf(c.args) === 'bt automation');
+  const iExport = calls.findIndex((c) => commandOf(c.args) === 'bt export_level');
   assert.ok(iGrant >= 0 && iExport > iGrant);
-  assert.deepEqual(calls[iGrant].args.slice(0, 4), ['command', 'bt_automation', '--grant', GRANT]);
+  // The grant is a parameter of `bt automation`, after `--`, never an option of the CLI.
+  assert.deepEqual(calls[iGrant].args.slice(0, 3), ['command', 'bt', 'automation']);
+  assert.deepEqual(calls[iGrant].args.slice(-3), ['--', '--grant', GRANT]);
   assert.equal(calls[iGrant].opts.onLine, undefined);
   assert.ok(!JSON.stringify(events).includes(GRANT));
   assert.ok(!log.lines.join('\n').includes(GRANT));
   assert.equal(final(events).result.ok, true);
 });
 
-test('automation: a second bt_* job within the grant life → no second POST (but bt_automation runs again)', async (t) => {
+test('automation: a second toolkit job within the grant life → no second POST (but bt automation runs again)', async (t) => {
   const api = fakeApi(() => ({ status: 200, body: { grant: 'g', expiresAt: new Date(Date.now() + 12 * 3600_000).toISOString() } }));
   const automation = createAutomation();
   const project = unityProject(t);
-  const a = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, { api, automation, project, answer: exportAnswer });
-  const b = await run(t, { kind: 'unity.command', name: 'bt_status', params: {} }, { api, automation, project, answer: exportAnswer });
+  const a = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, { api, automation, project, answer: exportAnswer });
+  const b = await run(t, { kind: 'unity.command', name: 'bt status', params: {} }, { api, automation, project, answer: exportAnswer });
   assert.equal(api.posts.length, 1);
-  assert.ok(a.calls.some((c) => c.args[1] === 'bt_automation'));
-  assert.ok(b.calls.some((c) => c.args[1] === 'bt_automation'));
+  assert.ok(a.calls.some((c) => commandOf(c.args) === 'bt automation'));
+  assert.ok(b.calls.some((c) => commandOf(c.args) === 'bt automation'));
 });
 
 test('automation: a grant with under 2 h left is refreshed', async (t) => {
   const api = fakeApi(() => ({ status: 200, body: { grant: 'g', expiresAt: Date.now() + 3600_000 } }));
   const automation = createAutomation();
   const project = unityProject(t);
-  await run(t, { kind: 'unity.command', name: 'bt_status', params: {} }, { api, automation, project });
-  await run(t, { kind: 'unity.command', name: 'bt_status', params: {} }, { api, automation, project });
+  await run(t, { kind: 'unity.command', name: 'bt status', params: {} }, { api, automation, project });
+  await run(t, { kind: 'unity.command', name: 'bt status', params: {} }, { api, automation, project });
   assert.equal(api.posts.length, 2);
 });
 
@@ -473,12 +526,12 @@ test('automation: the api answers 403 → the export still runs, and the log say
   const api = fakeApi(() => ({ status: 403, body: { error: true, message: 'No active subscription or credits.' } }));
   const automation = createAutomation();
   const project = unityProject(t);
-  const a = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, { api, automation, project, answer: exportAnswer });
-  assert.ok(a.calls.some((c) => c.args[1] === 'bt_export_level'));
-  assert.ok(!a.calls.some((c) => c.args[1] === 'bt_automation'));
+  const a = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, { api, automation, project, answer: exportAnswer });
+  assert.ok(a.calls.some((c) => commandOf(c.args) === 'bt export_level'));
+  assert.ok(!a.calls.some((c) => commandOf(c.args) === 'bt automation'));
   assert.equal(final(a.events).result.ok, true);
   assert.ok(a.log.lines.some((l) => l.includes('exports use your own Babylon Toolkit licence')));
-  const b = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, { api, automation, project, answer: exportAnswer });
+  const b = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, { api, automation, project, answer: exportAnswer });
   assert.ok(!b.log.lines.some((l) => l.includes('exports use your own Babylon Toolkit licence')));
 });
 
@@ -488,9 +541,9 @@ test('automation: the log line is capped at ~200 chars, and a DIFFERENT later fa
   const log = { info: (m) => lines.push(m) };
   const project = { productGuid: 'g'.repeat(32), root: '/p/A' };
   const api = fakeApi(() => ({ status: 200, body: { grant: 'gg', expiresAt: Date.now() + 12 * 3600_000 } }));
-  const huge = `No command named 'bt_automation'. Available: ${Array.from({ length: 300 }, (_, i) => `cmd_${i}`).join(', ')}`;
+  const huge = `No command named 'bt automation'. Available: ${Array.from({ length: 300 }, (_, i) => `cmd_${i}`).join(', ')}`;
   let message = huge;
-  const runUnity = async () => ({ code: 1, stdout: JSON.stringify({ success: false, errors: [{ message }] }), stderr: '' });
+  const runUnity = async () => ({ code: 13, stdout: '', stderr: `error: ${message}` });
   await automation.ensureAutomation(project, { api, runUnity, log });
   assert.equal(lines.length, 1);
   const reason = lines[0].slice('Unity automation unavailable: '.length, lines[0].indexOf(' — exports use'));
@@ -508,26 +561,26 @@ test('automation: a network error or a refused bt_automation never fails the job
   const down = fakeApi(() => {
     throw new Error('ECONNREFUSED');
   });
-  const a = await run(t, { kind: 'unity.command', name: 'bt_status', params: {} }, { api: down, automation: createAutomation() });
+  const a = await run(t, { kind: 'unity.command', name: 'bt status', params: {} }, { api: down, automation: createAutomation() });
   assert.equal(final(a.events).result.ok, true);
   const api = fakeApi(() => ({ status: 200, body: { grant: 'gg', expiresAt: Date.now() + 12 * 3600_000 } }));
-  const b = await run(t, { kind: 'unity.command', name: 'bt_status', params: {} }, {
+  const b = await run(t, { kind: 'unity.command', name: 'bt status', params: {} }, {
     api,
     automation: createAutomation(),
     answer: (args) =>
-      args[1] === 'bt_automation'
-        ? { code: 1, stdout: JSON.stringify({ success: false, errors: [{ message: 'Automation grant refused: expired' }] }) }
+      commandOf(args) === 'bt automation'
+        ? { code: 6, stdout: '', stderr: 'error: Automation grant refused: expired' }
         : { stdout: envelope({}) },
   });
   assert.equal(final(b.events).result.ok, true);
   assert.ok(b.log.lines.some((l) => l.includes('Automation grant refused: expired')));
 });
 
-test('automation: a non-bt_ command (set_transform) → no grant request and no bt_automation call', async (t) => {
+test('automation: a non-toolkit command (gameobject set_transform) → no grant request and no bt automation call', async (t) => {
   const api = fakeApi(() => ({ status: 200, body: { grant: 'g', expiresAt: Date.now() + 12 * 3600_000 } }));
   const { calls } = await run(t, { kind: 'unity.command', name: 'set_transform', params: {} }, { api, automation: createAutomation() });
   assert.equal(api.posts.length, 0);
-  assert.ok(!calls.some((c) => c.args[1] === 'bt_automation'));
+  assert.ok(!calls.some((c) => commandOf(c.args) === 'bt automation'));
 });
 
 // ── routing (cli.js) ─────────────────────────────────────────────────────────────────────────
@@ -558,24 +611,25 @@ test('unity.* and devserver.* dispatches reach the Unity runner for the project 
   const P = unityProject(t);
   const exec = makeExecuteDispatch({ workspace: workspaceWith(P), cli: CLI, noScripts: false, runProcess });
   await exec(dispatchOf({ kind: 'devserver.start', port: 8888, target: { engine: 'unity', project: P.name } }), emit, new AbortController().signal);
-  assert.deepEqual(calls[0].args.slice(0, 2), ['command', 'bt_devserver_start']);
-  assert.equal(calls[0].args[calls[0].args.indexOf('--project-path') + 1], P.root);
-  assert.deepEqual(calls[0].args.slice(calls[0].args.indexOf('--') + 1), ['--port', '8888']);
+  const start = calls.find((c) => commandOf(c.args) === 'bt devserver_start');
+  assert.ok(start, JSON.stringify(calls.map((c) => c.args)));
+  assert.equal(start.args[start.args.indexOf('--project-path') + 1], P.root);
+  assert.deepEqual(start.args.slice(start.args.indexOf('--') + 1), ['--port', '8888']);
   assert.equal(final(events).result.ok, true);
 });
 
 test('64-bit Unity instance ids survive exactly; a string result is shown as is', async (t) => {
-  const a = await run(t, { kind: 'unity.command', name: 'get_scene_hierarchy', params: {} }, {
-    answer: () => ({ stdout: '{"success":true,"data":{"result":{"roots":[{"instanceId":568105584918862612,"n":1.5}]}},"errors":[]}' }),
-  });
-  assert.ok(final(a.events).result.text.includes('568105584918862612'));
-  assert.ok(final(a.events).result.text.includes('1.5'));
+  const hierarchy = '{"roots":[{"instanceId":568105584918862612,"n":1.5}]}';
+  for (const stdout of [hierarchy, `{"success":true,"command":"command","data":{"result":${hierarchy}},"errors":[]}`]) {
+    const a = await run(t, { kind: 'unity.command', name: 'scene get_hierarchy', params: {} }, { answer: () => ({ stdout }) });
+    assert.deepEqual(JSON.parse(final(a.events).result.text), { roots: [{ instanceId: '568105584918862612', n: 1.5 }] });
+  }
   const b = await run(t, { kind: 'devserver.status' }, { answer: () => ({ stdout: envelope('started : True\nport : 8888') }) });
   assert.equal(final(b.events).result.text, 'started : True\nport : 8888');
 });
 
 test('a real command param named timeout or format reaches the COMMAND, never the CLI', async (t) => {
-  const { calls } = await run(t, { kind: 'unity.command', name: 'get_serialized_fields', params: { format: 'yaml', timeout: 5 } });
+  const { calls } = await run(t, { kind: 'unity.command', name: 'component get_fields', params: { format: 'yaml', timeout: 5 } });
   const args = calls[0].args;
   const dd = args.indexOf('--');
   assert.deepEqual(args.slice(dd + 1), ['--format', 'yaml', '--timeout', '5']);
@@ -653,16 +707,16 @@ function projectCli({ readyAfterOpen = true, readyRoots = [] } = {}) {
     if (args[0] === 'projects' && args[1] === 'create') {
       const dir = path.join(args[args.indexOf('--output-dir') + 1], args[2]);
       makeProject(dir);
-      return { stdout: JSON.stringify({ success: true, data: { path: dir, version: '6000.5.10f1', opened: false }, errors: [] }) };
+      return { stdout: JSON.stringify({ command: 'projects', success: true, data: { path: dir, version: '6000.5.10f1', opened: false }, errors: [] }) };
     }
-    if (args[0] === 'pipeline') return { stdout: JSON.stringify({ success: true, data: { alreadyInstalled: false }, errors: [] }) };
+    if (args[0] === 'pipeline') return { stdout: JSON.stringify({ command: 'pipeline', success: true, data: { alreadyInstalled: false }, errors: [] }) };
     if (args[0] === 'open') {
       if (readyAfterOpen) ready.add(args[1]);
       return { stdout: '' };
     }
     if (args[0] === 'status') {
       const instances = [...ready].map((p) => ({ project: p, state: 'ready' }));
-      return { stdout: JSON.stringify({ success: instances.length > 0, data: { instances }, errors: [] }) };
+      return { stdout: JSON.stringify({ command: 'status', success: instances.length > 0, data: { instances }, errors: [] }) };
     }
     return { stdout: envelope({}) };
   });
@@ -739,14 +793,14 @@ test('unity.project open: "ready" waits until editor status answers — a 503 Se
   makeProject(path.join(folder, 'Busy'), { pipeline: true });
   const workspace = createWorkspace({ projectsDir: folder });
   const answers = [
-    { code: 1, stdout: JSON.stringify({ success: false, error: 'Server Busy', status: 'busy', retryable: true, errors: [{ message: 'Server Busy (503)' }] }) },
+    { code: 1, stdout: JSON.stringify({ command: 'command', success: false, error: 'Server Busy', status: 'busy', retryable: true, errors: [{ message: 'Server Busy (503)' }] }) },
     { stdout: envelope({ status: 'compiling', compiling: true }) },
     { stdout: envelope({ status: 'ready', compiling: false, domainReloadInProgress: false }) },
   ];
   let asked = 0;
   const base = projectCli();
   const cli = fakeRun((args, opts) => {
-    if (args[0] === 'command' && args[1] === 'editor status') return answers[Math.min(asked++, answers.length - 1)];
+    if (args[0] === 'command' && commandOf(args) === 'editor status') return answers[Math.min(asked++, answers.length - 1)];
     if (args[0] === 'open' || args[0] === 'status' || args[0] === 'pipeline') return base.runProcess('/fake/unity', args, opts).then((r) => r);
     return { stdout: envelope({}) };
   });
@@ -773,7 +827,7 @@ test('unity.project list: names with versions; no CLI call', async (t) => {
   assert.ok(!text.includes(folder));
 });
 
-test('hello (protocol 5): projectsDir is the folder NAME only — no absolute path leaves this computer', async (t) => {
+test('hello (protocol 6): projectsDir is the folder NAME only — no absolute path leaves this computer', async (t) => {
   const home = fs.realpathSync(scratch(t));
   const folder = path.join(home, 'My Unity Projects');
   makeProject(path.join(folder, 'Game'));
@@ -788,8 +842,8 @@ test('hello (protocol 5): projectsDir is the folder NAME only — no absolute pa
     helperVersion: '9.9.9',
     os: 'darwin',
   })();
-  assert.equal(BRIDGE_PROTOCOL_VERSION, 5);
-  assert.equal(hello.protocol, 5);
+  assert.equal(BRIDGE_PROTOCOL_VERSION, 6);
+  assert.equal(hello.protocol, 6);
   assert.deepEqual(hello.unrealEngines, [], 'no Unreal sources → an empty engine list');
   assert.deepEqual(hello.unrealProjects, []);
   assert.equal(hello.projectsDir, 'My Unity Projects');
@@ -811,10 +865,10 @@ test('the dev-server probe asks each project on its own and keeps its answer for
   const probe = makeDevServerProbe({
     cli: CLI,
     now: () => clock,
-    runProcess: async (_f, args) => {
+    runProcess: probeRunProcess((args) => {
       probed.push(args[args.indexOf('--project-path') + 1]);
-      return { code: 0, stdout: JSON.stringify('started : False'), stderr: '', timedOut: false };
-    },
+      return { stdout: JSON.stringify('started : False') };
+    }),
   });
   const a = { root: '/p/A', toolkitVersion: '9.28.0' };
   const b = { root: '/p/B', toolkitVersion: '9.28.0' };
@@ -915,8 +969,8 @@ test('unity.editor open launches detached too; a launcher that exits non-zero �
     project: P,
     answer: (args) =>
       args[0] === 'status'
-        ? { stdout: JSON.stringify({ success: true, data: { instances: [{ project: P.root, state: 'ready' }] }, errors: [] }) }
-        : args[1] === 'editor status'
+        ? { stdout: JSON.stringify({ command: 'status', success: true, data: { instances: [{ project: P.root, state: 'ready' }] }, errors: [] }) }
+        : commandOf(args) === 'editor status'
           ? { stdout: envelope({ status: 'ready' }) }
           : { stdout: '' },
   });
@@ -1070,15 +1124,18 @@ test('unity.project open of an ambiguous name answers with the folders — nothi
 
 // ── the dev-server probe never spams "No command named 'bt_devserver_status'" (D56 follow-up) ──────────
 
-/** A probe runner that counts calls and answers `answer` for bt_devserver_status. */
+/**
+ * A probe runner that answers the toolkit-form listing with the `bt` group and `answer` for `bt devserver_status`;
+ * `probed` lists the project of each status call (the listing prints nothing to the Unity console, so it is not counted).
+ */
 function devServerRunner(answer) {
   const probed = [];
   return {
     probed,
-    runProcess: async (_f, args) => {
+    runProcess: probeRunProcess((args) => {
       probed.push(args[args.indexOf('--project-path') + 1]);
-      return { code: 0, stdout: '', stderr: '', timedOut: false, aborted: false, ...answer };
-    },
+      return answer;
+    }),
   };
 }
 
@@ -1094,7 +1151,7 @@ test('dev-server probe: no Toolkit, or one older than 9.25.1 → running:false a
 });
 
 test('dev-server probe: an unknown-command answer is remembered per project + Toolkit version; a new version is asked again', async () => {
-  const r = devServerRunner({ code: 1, stderr: "No command named 'bt_devserver_status'." });
+  const r = devServerRunner({ code: 13, stderr: "error: No command named 'bt devserver_status' is available." });
   const memo = new Map();
   const project = { root: '/p/A', toolkitVersion: '9.26.0' };
   assert.deepEqual(await probeDevServer({ cli: CLI, project, runProcess: r.runProcess, memo }), { running: false });
@@ -1107,16 +1164,16 @@ test('dev-server probe: an unknown-command answer is remembered per project + To
   await probeDevServer({ cli: CLI, project: { root: '/p/A', toolkitVersion: '9.28.0' }, runProcess: r.runProcess, memo });
   assert.deepEqual(r.probed, ['/p/A', '/p/B', '/p/A']);
   // control: an ordinary failure (Editor not running) is NOT remembered
-  const down = devServerRunner({ code: 1, stderr: 'Could not connect to the Unity Editor.' });
+  const down = devServerRunner({ code: 12, stderr: 'error: Could not connect to the Unity Editor.' });
   const memo2 = new Map();
   await probeDevServer({ cli: CLI, project, runProcess: down.runProcess, memo: memo2 });
   await probeDevServer({ cli: CLI, project, runProcess: down.runProcess, memo: memo2 });
   assert.equal(down.probed.length, 2);
 });
 
-test('dev-server probe: the unknown-command memory EXPIRES after 5 minutes — a Toolkit just added via package_add recovers without a restart', async () => {
+test('dev-server probe: the unknown-command memory EXPIRES after 5 minutes — a Toolkit just added via package add recovers without a restart', async () => {
   let clock = 1_000_000;
-  const r = devServerRunner({ code: 1, stderr: "No command named 'bt_devserver_status'." });
+  const r = devServerRunner({ code: 1, stderr: "No command named 'bt devserver_status'." });
   const memo = new Map();
   const project = { root: '/p/A', toolkitVersion: '9.28.0' };
   const ask = () => probeDevServer({ cli: CLI, project, runProcess: r.runProcess, memo, now: () => clock });
@@ -1143,7 +1200,7 @@ test('dev-server probe: never asks a project whose create scaffold is running', 
 test('makeDevServerProbe keeps the unknown-command memory (within 5 minutes) and honours busy', async () => {
   let clock = 0;
   let busy = false;
-  const r = devServerRunner({ code: 1, stdout: "No command named 'bt_devserver_status'." });
+  const r = devServerRunner({ code: 13, stdout: '', stderr: "error: No command named 'bt devserver_status' is available." });
   const project = { root: '/p/A', toolkitVersion: '9.26.0' };
   const probe = makeDevServerProbe({ cli: CLI, now: () => clock, runProcess: r.runProcess, busy: () => busy });
   busy = true;
@@ -1183,7 +1240,7 @@ const REAL_SCRIPT_THREW = {
 };
 
 test('Unity CLI 1.0.1: a bare get_hierarchy result is read as success, 64-bit ids exact', async (t) => {
-  const { events } = await run(t, { kind: 'unity.command', name: 'get_hierarchy', params: {} }, { answer: () => ({ stdout: REAL_HIERARCHY }) });
+  const { events } = await run(t, { kind: 'unity.command', name: 'scene get_hierarchy', params: {} }, { answer: () => ({ stdout: REAL_HIERARCHY }) });
   const result = final(events).result;
   assert.equal(result.ok, true);
   assert.equal(JSON.parse(result.text).roots[0].name, 'Main Camera');
@@ -1191,17 +1248,20 @@ test('Unity CLI 1.0.1: a bare get_hierarchy result is read as success, 64-bit id
 });
 
 test('Unity CLI 1.0.1: a bare list_open result is read as success', async (t) => {
-  const { events } = await run(t, { kind: 'unity.command', name: 'list_open', params: {} }, { answer: () => ({ stdout: REAL_LIST_OPEN }) });
+  const { events } = await run(t, { kind: 'unity.command', name: 'scene list_open', params: {} }, { answer: () => ({ stdout: REAL_LIST_OPEN }) });
   assert.equal(final(events).result.ok, true);
   assert.equal(JSON.parse(final(events).result.text).rootCount, 2);
 });
 
 test('Unity CLI 1.0.1: a failure on stderr is reported with its own message (and the suggested commands)', async (t) => {
-  const { events } = await run(t, { kind: 'unity.command', name: 'get_component', params: {} }, { answer: () => REAL_UNKNOWN_COMMAND });
+  const { events } = await run(t, { kind: 'unity.command', name: 'component get_properties', params: {} }, { answer: () => REAL_UNKNOWN_COMMAND });
   const result = final(events).result;
   assert.equal(result.ok, false);
   assert.equal(result.exitCode, 13);
-  assert.equal(result.text, "No command named 'get_component' is available. Similar commands: component get_fields, component get_properties.");
+  assert.equal(
+    result.text,
+    "The Editor has no command by that name, or a handle did not resolve: No command named 'get_component' is available. Similar commands: component get_fields, component get_properties. — list commands with `unity_list_commands`"
+  );
 });
 
 test('Unity CLI 1.0.1: a script that threw → its message without the stack trace', async (t) => {
@@ -1209,9 +1269,9 @@ test('Unity CLI 1.0.1: a script that threw → its message without the stack tra
     extra: { allowScripts: true },
     answer: () => REAL_SCRIPT_THREW,
   });
-  assert.equal(calls[0].args[1], 'script run');
+  assert.equal(commandOf(calls[0].args), 'script run');
   assert.equal(final(events).result.ok, false);
-  assert.equal(final(events).result.text, 'The entry point threw Exception: boom');
+  assert.equal(final(events).result.text, 'The command ran and failed: The entry point threw Exception: boom');
 });
 
 test('Unity CLI 1.0.1: a script result printed bare is the result text', async (t) => {
@@ -1234,7 +1294,7 @@ test('Unity CLI 1.0.1: unity_capture calls capture game_view / capture scene_vie
         return { stdout: JSON.stringify({ width: 640, height: 360, encoding: 'png', bytes: png.length, source: 'screen', savedPath: file }) };
       },
     });
-    assert.equal(calls[0].args[1], `capture ${view}_view`);
+    assert.equal(commandOf(calls[0].args), `capture ${view}_view`);
     assert.deepEqual(calls[0].args.slice(calls[0].args.indexOf('--') + 2), [calls[0].args[calls[0].args.indexOf('--output-path') + 1], '--width', '640', '--height', '360']);
     assert.equal(final(events).result.ok, true);
     assert.equal(final(events).result.image.base64, png.toString('base64'));
@@ -1262,16 +1322,16 @@ test('Unity CLI 1.0.1: unity_list_commands reads a bare listing', async (t) => {
   };
   const { events } = await run(t, { kind: 'unity.list', query: 'capture' }, { answer: () => ({ stdout: JSON.stringify(listing) }) });
   assert.equal(final(events).result.ok, true);
-  assert.match(final(events).result.text, /^2 command\(s\):\ngame_view — Capture the game view as a PNG\./);
+  assert.match(final(events).result.text, /^2 command\(s\):\ncapture game_view — Capture the game view as a PNG\./);
 });
 
 test('Unity CLI 1.0.1: an unsaved untitled scene (bare scene list_open) refuses the export as "Untitled"', async (t) => {
   const dirtyUntitled = '{"name":"","path":"","isLoaded":true,"isDirty":true,"isActive":true,"rootCount":2}';
-  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt_export_level', params: {} }, {
-    answer: (args) => (args[1] === 'scene list_open' ? { stdout: dirtyUntitled } : { stdout: '{}' }),
+  const { calls, events } = await run(t, { kind: 'unity.command', name: 'bt export_level', params: {} }, {
+    answer: (args) => (commandOf(args) === 'scene list_open' ? { stdout: dirtyUntitled } : { stdout: '{}' }),
   });
   assert.match(refused(events).reason, /unsaved changes in Untitled\./);
-  assert.ok(!calls.some((c) => c.args[1] === 'bt_export_level'));
+  assert.ok(!calls.some((c) => commandOf(c.args) === 'bt export_level'));
 });
 
 test('Unity CLI 1.0.1: pre-1.0.1 command names the model may still use are renamed', async (t) => {
@@ -1283,7 +1343,7 @@ test('Unity CLI 1.0.1: pre-1.0.1 command names the model may still use are renam
   ];
   for (const [name, params, current, expectedParams] of renamed) {
     const { calls } = await run(t, { kind: 'unity.command', name, params }, { extra: { consentGranted: true } });
-    assert.equal(calls[0].args[1], current, `${name} → ${current}`);
+    assert.equal(commandOf(calls[0].args), current, `${name} → ${current}`);
     const passed = calls[0].args.slice(calls[0].args.indexOf('--') + 1);
     assert.deepEqual(passed.slice(0, expectedParams.length), expectedParams);
   }
@@ -1298,7 +1358,7 @@ test('Unity CLI 1.0.1 policy: "run" (script run) needs Allow scripts; an output-
 });
 
 test('the classic envelope (other subcommands, older CLIs) is still read as before', async (t) => {
-  const { events } = await run(t, { kind: 'unity.command', name: 'get_hierarchy', params: {} }, {
+  const { events } = await run(t, { kind: 'unity.command', name: 'scene get_hierarchy', params: {} }, {
     answer: () => ({ code: 1, stdout: JSON.stringify({ success: false, command: 'command', data: null, errors: [{ code: 'COMMAND_FAILED', message: 'Scene not loaded' }] }) }),
   });
   assert.equal(final(events).result.ok, false);

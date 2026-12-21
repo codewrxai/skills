@@ -1,8 +1,8 @@
 'use strict';
 
-// These cases MUST stay equal to the App Builder's `app/lib/bridge/tiers.spec.ts` and
-// `app/lib/bridge/validate.spec.ts` (D3): the two copies of the policy are pinned by the same named
-// cases. Change both spec files and this table together.
+// These cases MUST stay equal to the App Builder's `app/lib/bridge/tiers.spec.ts`,
+// `app/lib/bridge/validate.spec.ts`, `app/lib/bridge/pricing.spec.ts` and `unity-command-names.spec.ts` (D3): the
+// two copies of the policy are pinned by the same named cases. Change both spec files and this table together.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,6 +10,8 @@ const { classifyOperation, isUnsafePath, validateOperation, isLongOperation, cap
 
 /** @param {string} name @param {Record<string, unknown>} [params] */
 const command = (name, params = {}) => ({ kind: 'unity.command', name, params });
+/** A `job batch` of the given operations. @param {unknown[]} operations */
+const jobBatch = (operations) => command('job batch', { operations });
 /** The operation in the project it names: the first engine it can run in, project "Kart". @param {any} op */
 const targeted = (op) => {
   const [engine] = targetEnginesOf(op);
@@ -20,36 +22,85 @@ const validateTargeted = (op) => validateOperation(targeted(op));
 /** @param {...string} args */
 const cli = (...args) => ({ kind: 'unity.cli', args });
 
-// ── tiers.spec.ts › classifyOperation: [name, op, expected tier, reason check?] ───────────────────
-const TIER_CASES = [
-  ['unity.command bt_export_level → allowed', command('bt_export_level'), 'allowed'],
-  ['set_transform → allowed', command('set_transform'), 'allowed'],
-  ['run_script → scripts', command('run_script'), 'scripts'],
-  ['set_import_settings → consent', command('set_import_settings'), 'consent'],
-  ['delete_foo → consent', command('delete_foo'), 'consent'],
-  ['unknown_thing → consent with reason', command('unknown_thing'), 'consent', { equals: 'unrecognised command — asking first' }],
+const UNRECOGNISED = 'unrecognised command — asking first';
+const INVALID_NAME = 'The command name must be a lower-case Unity command name such as "gameobject set_transform" — call unity_list_commands to see them.';
+
+// ── tiers.spec.ts › classifyOperation (tier), named cases 1–39: [title, op, expected tier, exact reason?] ──
+const UNITY_COMMAND_TIER_CASES = [
+  ['editor status → allowed', command('editor status'), 'allowed'],
+  ['gameobject find → allowed', command('gameobject find'), 'allowed'],
+  ['capture game_view → allowed', command('capture game_view'), 'allowed'],
+  ['bt export_level → allowed', command('bt export_level'), 'allowed'],
+  ['legacy bt_export_level → allowed', command('bt_export_level'), 'allowed'],
+  ['legacy set_transform → allowed', command('set_transform'), 'allowed'],
+  ['script run → scripts', command('script run'), 'scripts'],
+  ['script eval → scripts', command('script eval'), 'scripts'],
+  ['legacy eval → scripts', command('eval'), 'scripts'],
+  ['legacy run_script → scripts', command('run_script'), 'scripts'],
+  ['legacy run → scripts', command('run'), 'scripts'],
+  ['gameobject delete → consent', command('gameobject delete'), 'consent'],
+  ['asset move → consent', command('asset move'), 'consent'],
+  ['lighting clear_bake → consent', command('lighting clear_bake'), 'consent'],
+  ['package remove → consent', command('package remove'), 'consent'],
+  ['editor invoke_menu → consent', command('editor invoke_menu'), 'consent'],
+  ['editor quit → consent', command('editor quit'), 'consent'],
+  ['build run → consent', command('build run'), 'consent'],
+  ['asset set_import_settings → consent', command('asset set_import_settings'), 'consent'],
+  ['settings.player set → consent', command('settings.player set'), 'consent'],
+  ['lighting set_settings → consent', command('lighting set_settings'), 'consent'],
+  ['bt deploy → consent', command('bt deploy'), 'consent'],
+  ['bt automation → consent', command('bt automation'), 'consent'],
+  ['legacy delete_gameobject → consent', command('delete_gameobject'), 'consent'],
+  ['legacy menu → consent', command('menu'), 'consent'],
+  ['legacy set_import_settings → consent', command('set_import_settings'), 'consent'],
+  ['legacy bt_deploy → consent', command('bt_deploy'), 'consent'],
+  ['unknown foo bar → consent with reason', command('foo bar'), 'consent', UNRECOGNISED],
+  ['unknown legacy unknown_thing → consent with reason', command('unknown_thing'), 'consent', UNRECOGNISED],
+  ['destructive verb in any group: widget delete_all → consent', command('widget delete_all'), 'consent'],
   [
-    'batch of [create_gameobject, delete_gameobject] → consent',
-    command('batch', { commands: [{ name: 'create_gameobject' }, { name: 'delete_gameobject' }] }),
+    'job batch of [gameobject create, gameobject delete] → consent',
+    jobBatch([{ command: 'gameobject create' }, { command: 'gameobject delete' }]),
     'consent',
   ],
-  [
-    'batch of allowed commands → allowed (control)',
-    command('batch', { commands: [{ name: 'create_gameobject' }, { name: 'set_transform' }] }),
-    'allowed',
-  ],
-  ['batch without commands → consent', command('batch'), 'consent'],
-  ['batch without commands → consent (entry without a name)', command('batch', { commands: [{ nope: 1 }] }), 'consent'],
+  ['job batch of allowed commands → allowed (control)', jobBatch([{ command: 'gameobject create' }, { command: 'gameobject set_transform' }]), 'allowed'],
+  ['job batch with legacy inner delete_gameobject → consent', jobBatch([{ command: 'create_gameobject' }, { command: 'delete_gameobject' }]), 'consent'],
+  ['legacy batch with commands list → allowed', command('batch', { commands: [{ name: 'create_gameobject' }, { name: 'set_transform' }] }), 'allowed'],
+  ['job batch with an inner script run → scripts', jobBatch([{ command: 'gameobject create' }, { command: 'script run' }]), 'scripts'],
+  ['nested job batch → consent', jobBatch([{ command: 'job batch', params: { operations: [{ command: 'editor status' }] } }]), 'consent'],
+  ['nested legacy batch → consent', jobBatch([{ command: 'batch' }]), 'consent'],
+  ['job batch without operations → consent', command('job batch'), 'consent', 'a batch without an operations list — asking first'],
+  ['job batch entry without a command name → consent', jobBatch([{ nope: 1 }]), 'consent', 'a batch entry without a command name — asking first'],
+];
+
+for (const [title, op, tier, reason] of UNITY_COMMAND_TIER_CASES) {
+  test(title, () => {
+    const decision = classifyOperation(op);
+    assert.equal(decision.tier, tier);
+    if (reason) assert.equal(decision.reason, reason);
+  });
+}
+
+// ── tiers.spec.ts › classifyOperation, the other kinds: [name, op, expected tier, reason check?] ─────
+const TIER_CASES = [
   ["unity.cli ['license','return'] → refused", cli('license', 'return'), 'refused'],
   ["['status'] → allowed", cli('status'), 'allowed'],
   ["['projects','info'] → allowed", cli('projects', 'info'), 'allowed'],
   ["['projects','clean'] → consent", cli('projects', 'clean'), 'consent'],
   ["unity.cli ['editors'] → allowed", cli('editors'), 'allowed'],
+  ["unity.cli ['pipeline','editors'] → allowed", cli('pipeline', 'editors'), 'allowed'],
+  ["unity.cli ['templates'] → allowed", cli('templates'), 'allowed'],
+  ["unity.cli ['list'] → consent", cli('list'), 'consent'],
   ["unity.cli ['projects','new','--help'] → allowed", cli('projects', 'new', '--help'), 'allowed'],
   ["unity.cli ['license','return','-h'] → refused", cli('license', 'return', '-h'), 'refused'],
   ["unity.cli ['license','status'] → refused", cli('license', 'status'), 'refused'],
   ["unity.cli ['auth','logout'] → refused", cli('auth', 'logout'), 'refused'],
   ["unity.cli ['shell','--help'] → refused", cli('shell', '--help'), 'refused'],
+  ["unity.cli ['version'] → allowed", cli('version'), 'allowed'],
+  ["unity.cli ['changelog','--target','1.3.0'] → allowed", cli('changelog', '--target', '1.3.0'), 'allowed'],
+  ["unity.cli ['commands','--compact'] → allowed", cli('commands', '--compact'), 'allowed'],
+  ["unity.cli ['wait','ready'] → allowed", cli('wait', 'ready'), 'allowed'],
+  ["unity.cli ['wait','operation'] → consent", cli('wait', 'operation'), 'consent'],
+  ["unity.cli ['preflight'] → consent", cli('preflight'), 'consent'],
   ['[\'shell\'] → refused, reason mentions "not available"', cli('shell'), 'refused', { contains: 'not available' }],
   ["['open'] → refused, reason mentions unity_editor", cli('open'), 'refused', { contains: 'unity_editor' }],
   ['[] → refused', cli(), 'refused'],
@@ -129,22 +180,46 @@ for (const [value, expected] of PATH_CASES) {
   });
 }
 
+// ── validate.spec.ts › validateOperation (name check), named cases 40–50: [title, op, expected (exact | null)] ──
+const NAME_CHECK_CASES = [
+  ['grouped name editor status → valid', command('editor status'), null],
+  ['dotted subgroup editor.playmode start → valid', command('editor.playmode start'), null],
+  ['dotted subgroup animation.animator add_state → valid', command('animation.animator add_state'), null],
+  ['legacy flat name delete_gameobject → valid', command('delete_gameobject'), null],
+  ['two spaces editor  status → invalid name', command('editor  status'), INVALID_NAME],
+  ['tab editor\\tstatus → invalid name', command('editor\tstatus'), INVALID_NAME],
+  ['upper case Editor status → invalid name', command('Editor status'), INVALID_NAME],
+  ['option smuggled editor status --yes → invalid name', command('editor status --yes'), INVALID_NAME],
+  ['three words editor save all → invalid name', command('editor save all'), INVALID_NAME],
+  ['65 characters → invalid name', command(`editor ${'a'.repeat(58)}`), INVALID_NAME],
+  ['legacy param keys still valid: package_add {identifier} → valid', command('package_add', { identifier: 'com.unity.cinemachine' }), null],
+  // control for case 49, shared with the App Builder's validate.spec.ts
+  ['a 64-character grouped name is valid', command(`editor ${'a'.repeat(57)}`), null],
+];
+
+for (const [title, op, expected] of NAME_CHECK_CASES) {
+  test(title, () => {
+    assert.equal(validateTargeted(op), expected);
+  });
+}
+
 // ── validate.spec.ts › validateOperation: [name, op, expected ('sentence' | null)] ────────────────
 const VALIDATE_CASES = [
-  ["unity.command screenshot {output:'/tmp/a.png'} → a sentence", command('screenshot', { output: '/tmp/a.png' }), 'sentence'],
-  ["{output:'.bridge/out/a.png'} → null", command('screenshot', { output: '.bridge/out/a.png' }), null],
-  ["{target:'/Directional Light'} (not a path param) → null", command('set_transform', { target: '/Directional Light' }), null],
+  ["unity.command capture game_view {'output-path':'/tmp/a.png'} → a sentence", command('capture game_view', { 'output-path': '/tmp/a.png' }), 'sentence'],
+  ["{'output-path':'.bridge/out/a.png'} → null", command('capture game_view', { 'output-path': '.bridge/out/a.png' }), null],
+  ["legacy screenshot {output:'/tmp/a.png'} → a sentence", command('screenshot', { output: '/tmp/a.png' }), 'sentence'],
+  ["{target:'/Directional Light'} (not a path param) → null", command('gameobject set_transform', { target: '/Directional Light' }), null],
   ...['yes', 'project-path', 'non-interactive', 'result-only', 'detach', 'project'].map((key) => [
     `reserved param key ${key} → sentence`,
-    command('set_transform', { [key]: true }),
+    command('gameobject set_transform', { [key]: true }),
     'sentence',
   ]),
   ...['--yes', '1abc', 'a b', 'x'.repeat(65)].map((key) => [
     `invalid param key ${key} → sentence`,
-    command('set_transform', { [key]: 1 }),
+    command('gameobject set_transform', { [key]: 1 }),
     'sentence',
   ]),
-  ["{format:'yaml', timeout:5} (real command params) → null", command('get_serialized_fields', { format: 'yaml', timeout: 5 }), null],
+  ["{format:'yaml', timeout:5} (real command params) → null", command('component get_fields', { format: 'yaml', timeout: 5 }), null],
   ['unity.capture 2048 → sentence', { kind: 'unity.capture', view: 'game', width: 2048, height: 512 }, 'sentence'],
   ["unity.script entry 'Build' (no dot) → sentence", { kind: 'unity.script', source: 'class A {}', entry: 'Build' }, 'sentence'],
   ['unity.project open with no name → sentence', { kind: 'unity.project', action: 'open' }, 'sentence'],
@@ -266,6 +341,25 @@ test('validateOperation: the headless Unreal sentences are the shared ones', () 
   assert.equal(validateTargeted({ kind: 'unreal.editor', action: 'takeover', name: 'AgentDemo', path: 'C:\\Games\\AgentDemo\\AgentDemo.uproject' }), null);
 });
 
+// ── pricing.spec.ts › isLongOperation, named cases 51–59: [title, op, expected long] ───────────────────
+const LONG_CASES = [
+  ['bt export_level → long', command('bt export_level'), true],
+  ['legacy bt_export_level → long', command('bt_export_level'), true],
+  ['lighting bake → long', command('lighting bake'), true],
+  ['legacy bake_lighting → long', command('bake_lighting'), true],
+  ['script run → long', command('script run'), true],
+  ['test run → long', command('test run'), true],
+  ['editor status → ordinary', command('editor status'), false],
+  ['job batch with an inner bt export_level → long', jobBatch([{ command: 'gameobject create' }, { command: 'bt export_level' }]), true],
+  ['job batch of ordinary commands → ordinary', jobBatch([{ command: 'gameobject create' }, { command: 'editor status' }]), false],
+];
+
+for (const [title, op, expected] of LONG_CASES) {
+  test(title, () => {
+    assert.equal(isLongOperation(op), expected);
+  });
+}
+
 test('isLongOperation: the headless Unreal actions and the editor start, switch and takeover are long', () => {
   assert.equal(isLongOperation({ kind: 'unreal.project', action: 'build_level', scene: { level: '/Game/Maps/Lvl_Arena' } }), true);
   assert.equal(isLongOperation({ kind: 'unreal.project', action: 'run_script', source: 'print(1)' }), true);
@@ -297,11 +391,6 @@ test('capText: 25_000 chars → starts with the truncation notice and ends with 
 });
 
 // ── Helper-only cases (not in the app specs; the rule itself is the app's) ───────────────────────
-test('a nested batch is never unwrapped → consent', () => {
-  const op = command('batch', { commands: [{ name: 'batch', params: { commands: [{ name: 'get_x' }] } }] });
-  assert.equal(classifyOperation(op).tier, 'consent');
-});
-
 test('a project is opened by its name or "<folder>/<name>"; create takes a plain name, and traversal never passes', () => {
   assert.equal(validateOperation({ kind: 'unity.project', action: 'open', name: 'Archive/Kart' }), null);
   assert.notEqual(validateOperation({ kind: 'unity.project', action: 'create', name: 'Archive/Kart' }), null);

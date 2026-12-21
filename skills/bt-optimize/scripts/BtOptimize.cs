@@ -14,7 +14,7 @@ using UnityEngine.SceneManagement;
 /// bt-optimize engine. Surveys the active scene for everything that costs frame time once it is exported to
 /// BabylonJS (runtime lights, realtime shadows, post-processing, render resolution, probe-lit and non-static
 /// geometry, mirrored transforms, materials and textures), and applies the fixes the skill decides on.
-/// Run every entry point with `unity command run_script --file &lt;this file&gt; --entry BtOptimize.&lt;Method&gt;`.
+/// Run every entry point with `unity command script run --file &lt;this file&gt; --entry BtOptimize.&lt;Method&gt;`.
 /// </summary>
 public static class BtOptimize
 {
@@ -1713,10 +1713,10 @@ public static class BtOptimize
     /// it has a LightProbeGroup (a failed bake still writes its LightingData, so the write time alone proves nothing);
     /// "stopped" when it is not running and wrote nothing more than BakeStartGraceSeconds after the start; "waiting"
     /// otherwise. "done" and "empty" are followed by the counts (`done lightmaps=12 probes=2400 lightmapped=380
-    /// probeGroups=1 data=Assets/…/LightingData.asset`). `lighting_bake_status` alone can report "completed" before the
+    /// probeGroups=1 data=Assets/…/LightingData.asset`). `lighting bake_status` alone can report "completed" before the
     /// bake has started.
     /// </summary>
-    /// <param name="startedUnixSeconds">When bake_lighting was called, in Unix seconds (`date +%s`).</param>
+    /// <param name="startedUnixSeconds">When lighting bake was called, in Unix seconds (`date +%s`).</param>
     public static string BakeState(string startedUnixSeconds)
     {
         long started = long.Parse(startedUnixSeconds, System.Globalization.CultureInfo.InvariantCulture);
@@ -1780,7 +1780,7 @@ public static class BtOptimize
     /// Opens the scene (discarding nothing: refuses when the open scene has unsaved changes) and places a capture camera
     /// named "BtOptimizePoseCamera" at a pose recorded by the browser profiler (toolkit scenes keep Unity's coordinates),
     /// copying the main camera's settings and URP data so post-processing matches. Capture it with
-    /// `capture_game_view --camera BtOptimizePoseCamera`. It never touches the scene's own cameras (a disabled main camera
+    /// `capture game_view --camera BtOptimizePoseCamera`. It never touches the scene's own cameras (a disabled main camera
     /// that got saved once shipped a game with no post-processing): the pose camera renders above them by depth and is
     /// flagged DontSaveInEditor, so it is never written to the scene. Reopen the scene before exporting — the exporter
     /// would otherwise see it as one more camera. Every earlier pose camera is destroyed first, wherever it is (one left

@@ -41,7 +41,7 @@ function scratchHome(t) {
 function makeUnityProject(root) {
   for (const folder of ['Assets', 'ProjectSettings', 'Packages']) fs.mkdirSync(path.join(root, folder), { recursive: true });
   fs.writeFileSync(path.join(root, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.5.10f1\n');
-  const dependencies = { 'com.babylontoolkit.editor': { version: '9.28.0' }, 'com.unity.pipeline': { version: '0.8.0-exp.1' } };
+  const dependencies = { 'com.babylontoolkit.editor': { version: '9.28.0' }, 'com.unity.pipeline': { version: '1.1.0' } };
   fs.writeFileSync(path.join(root, 'Packages', 'packages-lock.json'), JSON.stringify({ dependencies }));
   return root;
 }
@@ -76,7 +76,7 @@ function filesIn(folder) {
  * @param {{ home?: string, processes?: { pid: number, args: string }[], answerUnity?: (args: string[]) => string }} [options]
  *   `processes` are the programs running on the computer; `answerUnity` prints what `unity …` prints.
  */
-function makeHelper(t, { home = scratchHome(t), processes = [], answerUnity = () => '{"success":true,"data":{"result":{}},"errors":[]}' } = {}) {
+function makeHelper(t, { home = scratchHome(t), processes = [], answerUnity = () => '{}' } = {}) {
   /** @type {{ file: string, args: string[] }[]} */
   const calls = [];
   /** @type {import('../lib/bridge/unity/run').RunProcess} */
@@ -152,7 +152,7 @@ test('two Unity projects: each job runs in the one it names, whatever the job be
   helper.workspace.link(maze);
   for (const [project, root] of [['Kart', kart], ['Maze', maze], ['Kart', kart], ['Kart', kart], ['Maze', maze]]) {
     helper.calls.length = 0;
-    const event = await helper.run({ kind: 'unity.command', name: 'get_hierarchy', params: {}, ...inProject('unity', project) });
+    const event = await helper.run({ kind: 'unity.command', name: 'scene get_hierarchy', params: {}, ...inProject('unity', project) });
     assert.equal(event.type, 'final', JSON.stringify(event));
     assert.deepEqual(helper.calls.map(projectPathOf), [root]);
   }
@@ -264,7 +264,7 @@ test('unity.cli runs outside every project when it names none, unless its subcom
   assert.equal(listed.type, 'final', JSON.stringify(listed));
   assert.equal(helper.calls.length, 1);
   assert.equal(helper.calls[0].args.some((arg) => arg.includes('Kart')), false);
-  const needsProject = await helper.run({ kind: 'unity.cli', args: ['list'] });
+  const needsProject = await helper.run({ kind: 'unity.cli', args: ['recompile'] });
   assert.deepEqual([needsProject.type, needsProject.reason], ['refused', TARGET_MISSING]);
   assert.equal(helper.calls.length, 1);
 });
@@ -315,7 +315,8 @@ test('two Blender projects are served at the same time, each on its own port', a
 test('the hello reports servers and editors with the project they belong to, only for projects a job has used, and no path', async (t) => {
   const ports = { Kart: 8888, Maze: 8889 };
   const answerUnity = (/** @type {string[]} */ args) => {
-    if (args[1] !== 'bt_devserver_status') return '{"success":true,"data":{"result":{}},"errors":[]}';
+    if (args.includes('--query')) return JSON.stringify({ commands: [{ command: 'bt devserver_status', name: 'devserver_status', group: 'bt' }] });
+    if (args.slice(1, 3).join(' ') !== 'bt devserver_status') return '{}';
     const name = path.basename(projectPathOf({ args }));
     return JSON.stringify(`started : True\nport : ${ports[/** @type {keyof typeof ports} */ (name)]}`);
   };
@@ -332,7 +333,7 @@ test('the hello reports servers and editors with the project they belong to, onl
   for (const name of ['Kart', 'Maze']) await helper.run({ kind: 'unity.list', ...inProject('unity', name) });
   await helper.run({ kind: 'unreal.editor', action: 'status', ...inProject('unreal', 'Games/Arena') });
   const hello = await helper.hello();
-  assert.equal(hello.protocol, 5);
+  assert.equal(hello.protocol, 6);
   assert.deepEqual(hello.unityProjects.map((project) => [project.name, project.devServer && project.devServer.origin]), [
     ['Kart', 'http://localhost:8888'],
     ['Maze', 'http://localhost:8889'],
