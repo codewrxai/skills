@@ -161,7 +161,7 @@ function label(c) {
   return a.join(' ');
 }
 
-async function create(t, { name = 'ScaffoldCheck', fake = fakeScaffold(), folder = scratch(t), allowScripts = true, babylonToolkit } = {}) {
+async function create(t, { name = 'ScaffoldCheck', fake = fakeScaffold(), folder = scratch(t), allowScripts = true, babylonToolkit, editors } = {}) {
   const workspace = createWorkspace({ projectsDir: folder });
   const events = [];
   const scaffoldCalls = [];
@@ -179,6 +179,7 @@ async function create(t, { name = 'ScaffoldCheck', fake = fakeScaffold(), folder
       sleep: async (ms) => void (clock += ms),
       npm: NPM,
       onScaffold: (active, root) => scaffoldCalls.push([active, root]),
+      editors,
     }
   );
   return {
@@ -468,4 +469,42 @@ test('the embedded bt-bootstrap.cs / bt-newscene.cs are verbatim copies of the A
     const source = path.join(__dirname, '..', '..', 'AgentReference', 'references', 'scripts', file);
     if (fs.existsSync(source)) assert.equal(body, fs.readFileSync(source, 'utf8'), `${file} is in sync with ${source}`);
   }
+});
+
+/** The arguments of the `unity projects create` call. */
+const createArgsOf = (r) => r.calls.map((call) => call.args).find((args) => args[0] === 'projects' && args[1] === 'create');
+const WEB_EDITOR = { version: '6000.5.10f1', web: true };
+const NEWER_EDITOR = { version: '6000.7.1f1', web: false };
+
+test('a Unity Engine game is made with an editor that can build for the web, not simply the newest', async (t) => {
+  const r = await create(t, { babylonToolkit: false, fake: withoutGit(), editors: async () => [NEWER_EDITOR, WEB_EDITOR] });
+  assert.equal(r.final.result.ok, true, r.final.result.text);
+  const args = createArgsOf(r);
+  assert.equal(args[args.indexOf('--editor-version') + 1], '6000.5.10f1');
+  assert.doesNotMatch(r.final.result.text, /Web Build Support/);
+});
+
+test('a Babylon Toolkit project exports glTF, so it takes the newest editor', async (t) => {
+  const r = await create(t, { editors: async () => [NEWER_EDITOR, WEB_EDITOR] });
+  const args = createArgsOf(r);
+  assert.equal(args[args.indexOf('--editor-version') + 1], '6000.7.1f1');
+});
+
+test('a Unity Engine game on a computer whose editor lacks Web Build Support is made, and the missing part is named', async (t) => {
+  const r = await create(t, { babylonToolkit: false, fake: withoutGit(), editors: async () => [NEWER_EDITOR] });
+  assert.equal(r.final.result.ok, true, r.final.result.text);
+  assert.match(r.final.result.text, /Unity 6000\.7\.1f1 cannot build web games yet: it lacks Web Build Support\. Add it in the Unity Hub/);
+});
+
+test('with no Unity Editor installed a create is refused before anything runs', async (t) => {
+  const r = await create(t, { editors: async () => [] });
+  assert.equal(r.events.at(-1).type, 'refused');
+  assert.match(r.events.at(-1).reason, /No Unity Editor is installed .* Nothing was created\./);
+  assert.deepEqual(r.calls, []);
+});
+
+test('when the editors cannot be listed Unity chooses, as before', async (t) => {
+  const r = await create(t, { editors: async () => undefined });
+  assert.equal(r.final.result.ok, true);
+  assert.equal(createArgsOf(r).includes('--editor-version'), false);
 });

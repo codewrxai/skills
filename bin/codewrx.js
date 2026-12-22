@@ -3,6 +3,7 @@
 
 const { install, uninstall } = require('../lib/install');
 const { doctor } = require('../lib/doctor');
+const { toolLines } = require('../lib/doctor-tools');
 const { TARGETS, targetIds } = require('../lib/targets');
 const { selfUpdate, reexec, upgradeCommand, PACKAGE_NAME } = require('../lib/selfupdate');
 const { prettyPath, resolveTargetPath } = require('../lib/paths');
@@ -301,18 +302,6 @@ function targetsJson(mode, projectRoot) {
   });
 }
 
-/**
- * The doctor's Blender phrase: path, version, usable (or why not) and whether the bridge installed it.
- * @param {{ path: string, version: string, usable: boolean, managed: boolean, reason?: string }|null} blender
- * @returns {string}
- */
-function blenderDoctorText(blender) {
-  if (!blender) return 'Blender not found (run codewrx blender install)';
-  const usability = blender.usable ? 'usable' : `not usable — ${blender.reason}`;
-  const owner = blender.managed ? 'bridge-managed' : 'not bridge-managed';
-  return `Blender ${blender.version} at ${blender.path} (${usability}; ${owner})`;
-}
-
 function printTargets(mode) {
   console.log('');
   for (const t of TARGETS) {
@@ -493,7 +482,7 @@ function main() {
           console.log(
             `  bridge  service: ${result.bridge.service}${result.bridge.serviceRunning === true ? ' (running)' : result.bridge.serviceRunning === false ? ' (not running)' : ''}`
           );
-          console.log(`  bridge  unity CLI ${result.bridge.unityCli ? 'found' : 'not found'}; ${blenderDoctorText(result.bridge.blender)}`);
+          for (const line of toolLines(result.bridge)) console.log(line);
         }
         process.exit(result.ok ? 0 : 1);
         break;

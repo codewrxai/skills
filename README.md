@@ -1,4 +1,4 @@
-CODEWRX: Bolt Desktop Agent (3.2.1)
+CODEWRX: Bolt Desktop Agent (3.2.2)
 
 The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 
@@ -30,7 +30,7 @@ Restart your agent session to pick up the skills, instructions and configuration
 | `codewrx install` | Install skills + persona into every target (the default) |
 | `codewrx update` | Fetch the newest release from npm, reinstall it, and prune dropped skills |
 | `codewrx uninstall` | Remove what it installed — and nothing else |
-| `codewrx doctor` | Verify the install; prints `INSTALL OK` or lists what is missing |
+| `codewrx doctor` | Verify the install; prints `INSTALL OK` or lists what is missing, then which Unity Editors (and whether they build for the web), Unreal Engines and Blender this computer has |
 | `codewrx targets` | Show every target and the paths it writes to |
 | `codewrx bridge` | Connect this computer to the App Builder so it can drive Unity, Unreal and Blender |
 | `codewrx blender` | The Blender the bridge uses (5.3 or newer): `status`, `install`, `update`, `remove` |
