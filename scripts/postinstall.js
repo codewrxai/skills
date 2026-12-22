@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Convenience auto-install for `npm install -g @codewrx/desktop-agent`.
+ * Convenience auto-install for `npm install -g @codewrx/bolt-desktop-agent`.
  *
  * Two rules:
  *  1. Only run for a global install. If this package is ever pulled in as a
@@ -20,7 +20,7 @@ function isGlobalInstall() {
 
 function main() {
   if (!isGlobalInstall()) {
-    console.log('\n@codewrx/desktop-agent installed locally — run `npx codewrx install` to set up your skills.\n');
+    console.log('\n@codewrx/bolt-desktop-agent installed locally — run `npx codewrx install` to set up your skills.\n');
     return;
   }
 
@@ -49,7 +49,7 @@ function main() {
 try {
   main();
 } catch (err) {
-  console.log('\n@codewrx/desktop-agent: automatic setup did not complete.');
+  console.log('\n@codewrx/bolt-desktop-agent: automatic setup did not complete.');
   console.log(`  reason: ${err && err.message ? err.message : err}`);
   console.log('  run `codewrx install` to finish setting up.\n');
 }

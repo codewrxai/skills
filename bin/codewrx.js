@@ -9,7 +9,7 @@ const { prettyPath, resolveTargetPath } = require('../lib/paths');
 const { version } = require('../package.json');
 
 const USAGE = `
-@codewrx/desktop-agent ${version}
+@codewrx/bolt-desktop-agent ${version}
 
   Installs the Babylon Toolkit agent skills and Agent Persona for every
   supported AI client, on macOS, Linux and Windows, with a local copy of
@@ -47,7 +47,7 @@ Options
   -v, --version        Print the version
 
 Examples
-  npx @codewrx/desktop-agent install
+  npx @codewrx/bolt-desktop-agent install
   codewrx install --legacy-codex
   codewrx install --project
   codewrx doctor
