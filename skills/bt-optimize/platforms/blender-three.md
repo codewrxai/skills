@@ -193,7 +193,7 @@ drives the Babylon Toolkit player page, so this pass takes its side-by-side from
 
 Search the game for the source's GLB name (`grep -rn "$NAME.glb" "$PROJECT/src"`, the route's `sceneUrl`, a scene
 catalog) and change that one URL to `${NAME}_optimized.glb`; play through the game's own camera with a clean console.
-Never copy the GLB into `public/` or `src/` — scenes are served from `content/export/`.
+Scenes are served from `content/export/` by default; if this game keeps its GLBs in `public/`, copy the optimized one there.
 
 ## Phase 7 — Report
 
