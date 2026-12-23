@@ -31,6 +31,7 @@ Commands
   blender      The bridge's Blender (5.3+): status, install, update, remove; see codewrx blender --help
   diskinfo     Show where your disk space is going (read-only); see codewrx diskinfo --help
   kill         Free ports / stop processes, or list listening ports; see codewrx kill --help
+  deploy       Upload a folder to Amazon S3 or an FTP server; see codewrx deploy --help
 
 Options
   --project            Install into the current directory instead of $HOME
@@ -56,6 +57,8 @@ Examples
   codewrx diskinfo
   codewrx kill --port 4444
   codewrx kill --list
+  codewrx deploy aws --target "Production" --dry-run
+  codewrx deploy ftp --folder ./dist --address ftp://ftp.example.com/public_html
   codewrx bridge --install-service --pair <code from the Desktop Client Bridge dialog>
   codewrx unreal create MyGame
 `;
@@ -347,6 +350,13 @@ function main() {
   if (process.argv[2] === 'kill') {
     require('../lib/kill/cli')
       .runKillCli(process.argv.slice(3))
+      .then((code) => process.exit(code), (error) => { console.error(error.message); process.exit(1); });
+    return;
+  }
+
+  if (process.argv[2] === 'deploy') {
+    require('../lib/deploy/cli')
+      .runDeployCli(process.argv.slice(3))
       .then((code) => process.exit(code), (error) => { console.error(error.message); process.exit(1); });
     return;
   }

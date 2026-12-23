@@ -1,4 +1,4 @@
-CODEWRX: Bolt Desktop Agent (3.2.2)
+CODEWRX: Bolt Desktop Agent (3.3.1)
 
 The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 
@@ -36,6 +36,7 @@ Restart your agent session to pick up the skills, instructions and configuration
 | `codewrx blender` | The Blender the bridge uses (5.3 or newer): `status`, `install`, `update`, `remove` |
 | `codewrx diskinfo` | Show where your disk space is going — read-only, macOS, Windows and Linux |
 | `codewrx kill` | Free a port or range of ports, stop processes by id, or list listening ports — macOS, Windows and Linux |
+| `codewrx deploy` | Upload a folder to a website, on Amazon S3 (with CloudFront) or an FTP server; only new and changed files are sent |
 
 | Option | Effect |
 |--------|--------|
@@ -131,6 +132,203 @@ process a watcher (nodemon, pm2 …) has already restarted is reported. Ports ar
 with `lsof` on macOS, `ss` (or `lsof`) on Linux, and `netstat` on Windows. A process
 owned by another user needs `sudo`. codewrx will not stop itself, the system init
 process, or the Windows System process.
+
+### Deploying to S3 or FTP
+
+`codewrx deploy` uploads a folder to your website: a web build such as `dist`, a Unity export, or a
+Unity Web or Unreal build. You always say where it goes, `aws` (Amazon S3) or `ftp`.
+
+```bash
+# Amazon S3, with everything on the command line
+codewrx deploy aws --folder ./dist --bucket my-bucket --region us-east-1 \
+                   --remote-path mygame --cloudfront E1234567890 --host https://www.example.com
+
+# An FTP server
+codewrx deploy ftp --folder ./dist --address ftp://ftp.example.com/public_html/mygame \
+                   --username me --host https://www.example.com/mygame
+
+codewrx deploy aws --target "Production"                  # every value from deploy.json
+codewrx deploy ftp --target "Production" --folder ./dist  # deploy.json, with one value replaced
+codewrx deploy aws --target "Production" --dry-run        # only show what would happen
+codewrx deploy aws --target "Production" --yes            # for scripts: do not ask
+```
+
+**Your first deploy**
+
+1. Run your deploy command with `--dry-run`. The first time, it asks for your AWS keys or your FTP login, and saves
+   them for that bucket or FTP address. Then it lists every file it would upload, and uploads nothing.
+2. Run it again without `--dry-run`. It shows the plan and asks `Deploy now? (y/N)`; only `y` starts the upload.
+
+Without a terminal, for example on a build server, nobody can answer a question. The command then
+stops before it uploads anything, unless the login is known and you add `--yes`.
+
+**Other commands**
+
+```bash
+codewrx deploy targets                             # list the targets in deploy.json
+codewrx deploy login aws                           # replace the AWS keys saved for the target's bucket
+codewrx deploy login aws --profile client-b        # create or update a profile in ~/.aws/credentials
+codewrx deploy login ftp                           # replace the login saved for the target's FTP address
+codewrx deploy logout aws                          # remove the keys of the target's bucket (or: logout ftp); --all removes all
+codewrx deploy init                                # write a starter deploy.json
+codewrx deploy manifest --folder ./export/scenes   # build content-manifest.json without Unity
+codewrx deploy manifest --folder ./export/scenes --check   # only check it; exit code 1 when out of date
+codewrx deploy invalidate --target "Production"    # refresh CloudFront without a deploy
+codewrx deploy help aws                            # every option of one command
+```
+
+**Targets in `deploy.json`**
+
+A target is a named set of values, so you do not have to type them each time. The file is the one the
+Unity exporter uses. It is looked for in the current folder, then in `Assets/[Config]` of the Unity
+project around it, or pass `--config <file>`. An option always wins over the target's value. With only
+one target of a kind you can leave `--target` out. When you pass `--bucket` or `--address` without
+`--target`, `deploy.json` is not used.
+
+```json
+{
+  "aws": [
+    {
+      "deployType": "Production",
+      "regionName": "us-east-1",
+      "bucketName": "my-bucket",
+      "remotePath": "mygame",
+      "cloudFront": "E1234567890",
+      "hostAddress": "https://www.example.com",
+      "sourceFolder": "dist"
+    }
+  ],
+  "ftp": [
+    {
+      "deploy": "Production",
+      "address": "ftp://ftp.example.com/public_html/mygame",
+      "host": "https://www.example.com/mygame",
+      "secure": true,
+      "binary": true,
+      "passive": true,
+      "folder": "dist"
+    }
+  ]
+}
+```
+
+| AWS option | `deploy.json` field | What it is |
+|------------|---------------------|------------|
+| `--target` | `deployType` | The target's name |
+| `--bucket` | `bucketName` | The bucket's plain name (required) |
+| `--region` | `regionName` | `us-east-1`, or the exporter's form `USEast1`. A region newer than this version's list is accepted with a warning |
+| `--remote-path` | `remotePath` | Folder in the bucket; empty or `/` is the whole bucket |
+| `--cloudfront` | `cloudFront` | ID of the CloudFront distribution to refresh after the upload |
+| `--host` | `hostAddress` | Public address, used to show where the site is |
+| `--folder` | `sourceFolder` | Local folder to upload |
+| `--profile` | `profile` | Use the keys of this profile in `~/.aws/credentials` instead of a saved login |
+| `--endpoint` | `endpoint` | Address of other storage that speaks the S3 protocol |
+| `--cache-control` | `cacheControl` | How long browsers keep content files, e.g. `"public, max-age=3600"` |
+| `--acl` | `acl` | Ready-made S3 permission for the files, e.g. `public-read` |
+| `--no-invalidate` | `invalidate` (`false`) | Do not refresh CloudFront |
+
+| FTP option | `deploy.json` field | What it is |
+|------------|---------------------|------------|
+| `--target` | `deploy` | The target's name |
+| `--address` | `address` | `ftp://server[:port]/folder`, starting at the login folder (required); `ftp://server/%2Ffolder` starts at the server's root. Write `@` in a folder name as `%40` |
+| `--host` | `host` | Public address of the deployed folder |
+| `--folder` | `folder` | Local folder to upload |
+| `--username` | `username` | Login name |
+| `--secure` / `--no-secure` | `secure` | Encrypt with TLS (the default), or send everything unencrypted, the password too |
+| `--binary` / `--ascii` | `binary` | Send files as they are (the default), or convert the line ends of text files |
+| `--passive` / `--active` | `passive` | Who opens the data connection; passive (the default) works behind most routers |
+| `--timeout` | `timeout` | Seconds to wait for a silent server (30). A deploy to a server that stopped answering ends after about three times this |
+| `--allow-invalid-certificate` | `allowInvalidCertificate` | Accept a TLS certificate that cannot be checked |
+
+SFTP is a different protocol and is not supported.
+
+| Option for both | Effect |
+|-----------------|--------|
+| `--dry-run` | Show the plan with every file; change nothing, here or on the server. Only a login you type in is saved |
+| `--yes` | Do not ask before the upload |
+| `--force` | Upload every file, also the unchanged ones |
+| `--rehash` | Read every local file again instead of trusting its size and date |
+| `--exclude <pattern>` | Leave files out, e.g. `"*.map"` or `"docs/**"`; repeat it for more. The `deploy.json` field is the list `exclude` |
+| `--no-manifest` | Upload the content manifest as it is, without checking it |
+| `--config <file>` | Use this `deploy.json` |
+| `--json` | Print one JSON object, for scripts |
+| `--help` | Show the help |
+
+**How unchanged files are skipped**
+
+Each deploy leaves a `checksum.json` next to your files on the server: a list of every file with a
+fingerprint of its content. The next deploy skips a file only when its fingerprint is in that list, the
+file is still on the server, and its size there is right. The Unity exporter's S3 deploy uses the same
+file, so you can switch between the two without uploading everything again.
+
+On FTP, files that another program replaced after the last deploy, such as Unity's FTP window, are uploaded again. The
+plan shows them as `changed on server`. This needs a server that reports file times, which most do. With one that does
+not, add `--force` after using another program.
+
+- Files on the server that are not in your folder are counted in the plan and never deleted.
+- Content is uploaded first, then `.html` pages, then manifests, so a page never names a file that is not there yet.
+- After a failed upload or Ctrl+C, run the same command again: it continues with what is missing.
+  When only the CloudFront refresh is missing, the message gives the command for it.
+- If the command was killed (a power cut, a closed terminal), `checksum.json` may be out of date. Run the next deploy to S3 with
+  `--force`. An FTP deploy notices it by itself when the server reports file times.
+- `--cache-control` is stored with each file as it is uploaded, so changing it does not affect files that are
+  skipped. Add `--force` once to change it for all of them. With `--cache-control`, pages and manifests are
+  always checked for a new version.
+- `*.meta`, `.DS_Store`, `Thumbs.db`, `.git`, `.env*` and `deploy.json` are never uploaded.
+
+**The content manifest**
+
+The Babylon Toolkit runtime reads `content-manifest.json` to know which files a scene needs. When your folder has one and
+it no longer matches the files, the deploy rebuilds it first and says so; no Unity is needed. In a Unity
+project a missing one is created. A plain web folder without one is left alone. An existing
+`bt-shell-manifest.json` is refreshed in the same way.
+
+**Keys and passwords**
+
+**The first deploy to a bucket or an FTP address asks for its keys or password and remembers them.** They are saved
+once the server has accepted them, so a mistyped key is simply asked for again. Every bucket and every FTP address has
+its own login, so projects can belong to different accounts without any setup. The AWS command-line tool is not needed.
+
+The logins are in `~/.codewrx/deploy-credentials.json`, which only you can read. They are never options, because options
+stay in your shell history, and they do not belong in `deploy.json`. To replace a key or password, run
+`codewrx deploy login aws` or `codewrx deploy login ftp`; with several targets, add `--target`. Without a
+`deploy.json`, name the bucket or address: `codewrx deploy login aws --bucket my-bucket`.
+
+Two other sources, for those who need them:
+
+- **Environment variables**, for build servers: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and
+  `AWS_SESSION_TOKEN`), or `CODEWRX_FTP_USERNAME` and `CODEWRX_FTP_PASSWORD`. They are used before a saved login.
+- **An AWS profile**, if you already keep keys in `~/.aws/credentials`: pass `--profile client-b`, or put
+  `"profile": "client-b"` in the target. Then only that profile is used. The file is not read unless you name a
+  profile. The Unity exporter ignores the field.
+  `codewrx deploy login aws --profile client-b` creates the profile or replaces its keys, and leaves the rest of that
+  file as it is. To remove a profile, edit the file: other tools may use it.
+
+A profile that signs in with SSO or a role has no keys of its own. Export them first, then deploy without `--profile`:
+
+```bash
+eval "$(aws configure export-credentials --profile my-profile --format env)"
+```
+
+**The smallest AWS policy**
+
+Replace the bucket, folder, account and distribution. Add `s3:PutObjectAcl` beside `s3:PutObject` only if
+you use `--acl`, and leave the last block out if you do not use CloudFront.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::my-bucket" },
+    { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": "arn:aws:s3:::my-bucket/mygame/*" },
+    { "Effect": "Allow", "Action": "cloudfront:CreateInvalidation", "Resource": "arn:aws:cloudfront::123456789012:distribution/E1234567890" }
+  ]
+}
+```
+
+**For AI agents:** run a real deploy only when the user asked for that deploy. `--dry-run` is always safe.
+
+Exit codes: `0` done, `1` failed or cancelled, `2` wrong usage, or the question could not be asked.
 
 ### Updating
 
@@ -271,6 +469,9 @@ codewrx unreal create MyGame                        # in ~/Documents/Unreal Proj
 codewrx unreal adopt <path/to/Game.uproject> --yes  # add the bridge to an existing project
 codewrx unreal open <abs/Game.uproject> --yes       # remember a project anywhere, to name it from then on
 codewrx unreal status --project MyGame              # without --project: the folder you are in, else the only project
+codewrx unreal package                              # a quick test build for this computer
+codewrx unreal package --release                    # the build to publish, for computers
+codewrx unreal package --mobile                     # the build to publish, for computers, phones and tablets
 ```
 
 `codewrx unreal --help` lists the rest.
@@ -469,9 +670,6 @@ back to the builder that wrote it, and the same verifier — resumed, not a fres
 what failed. A queue of three tasks or fewer is built inline, with one verifier at the end; when the
 plan gives tasks `Track:` letters, one builder per track works in parallel on its own files, and a
 phase's verifier starts once all its tracks are built. Agents wait with the Agent Reference's
-codewrx unreal package                              # a quick test build for this computer
-codewrx unreal package --release                    # the build to publish, for computers
-codewrx unreal package --mobile                     # the build to publish, for computers, phones and tablets
 `wait.mjs` (never a shell `sleep`) and drive the browser with its `bt-cdp.mjs` — their own headless
 Chrome, never yours.
 Docs are read once by the orchestrator and handed to subagents as a brief instead of every
