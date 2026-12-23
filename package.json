@@ -1,6 +1,6 @@
 {
   "name": "@codewrx/bolt-desktop-agent",
-  "version": "3.3.1",
+  "version": "3.3.2",
   "description": "Installs the codewrx.ai bolt desktop companion tools for Claude Code, Codex, GitHub Copilot, Gemini and Antigravity.",
   "keywords": [
     "codewrx",

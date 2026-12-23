@@ -15,7 +15,7 @@ const SLUG = 'demo-feature';
  * @returns {string} The feature folder.
  */
 function makeFeatureFolder() {
-  const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-dashboard-')), SLUG);
+  const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-dashboard-')), '.agents', 'specs', SLUG);
   fs.mkdirSync(path.join(folder, 'documents'), { recursive: true });
   fs.mkdirSync(path.join(folder, 'snapshots'));
   fs.writeFileSync(path.join(folder, 'snapshots', 'T1-01-before.png'), 'png');
@@ -376,7 +376,7 @@ test('addresses refuses an id the source does not have, and finds a source the u
 test('the dashboard page shows an addressed follow-up\'s state and link instead of its spec command', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'skills', 'bt-execute', 'templates', 'dashboard', 'dashboard.html'), 'utf8');
   assert.match(page, /\$\{isOpen \? copyableCommand\(followUpCommand\(\[followUp\.id\]\)\) : ''\}/);
-  assert.match(page, /Addressed by <a href=/);
+  assert.match(page, /Addressed by \$\{href \? `<a href=/);
 });
 
 test('a renamed feature folder still finds its data files by their own slug', () => {
@@ -412,6 +412,70 @@ test('the dashboard page offers a bt-spec or Quick Plan command per follow-up an
   assert.match(page, /plan: \{ skill: 'bt-plan'/);
   assert.match(page, /data\.followUps = asFollowUps\(asList\(data\.followUps\)\)/);
   assert.match(page, /data-follow-up="/);
+});
+
+/**
+ * Loads the page's functions that decide which path a command or a link gets.
+ * @param {string} pageAddress Where the page was opened.
+ * @param {any[]} [documents] The feature's documents.
+ */
+function pagePaths(pageAddress, documents) {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'skills', 'bt-execute', 'templates', 'dashboard', 'dashboard.html'), 'utf8');
+  const names = ['pageFolderPath', 'isOutsideAgentsFolder', 'featureFolderPath', 'documentReference', 'specReference', 'planReference', 'followUpsReference', 'featureDashboardHref', 'cleanUrl', 'fileHref'];
+  const sources = names.map((name) => new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n {2}\\}`).exec(page)[0]);
+  const location = new URL(pageAddress);
+  return new Function('report', 'window', 'location', `${sources.join('\n')}\nreturn { ${names.join(', ')} };`)({ feature: { slug: 'later' }, documents }, { location }, location);
+}
+
+test('every command on the dashboard page follows the feature folder wherever the user moves it', () => {
+  for (const [pageAddress, folder] of [
+    ['file:///work/game/.agents/specs/later/dashboard.html', '.agents/specs/later'],
+    ['file:///work/game/.agents/finished/2026/later/dashboard.html', '.agents/finished/2026/later'],
+    ['file:///work/any%20name/later/dashboard.html', '/work/any name/later'],
+    ['file:///C:/stuff/later/dashboard.html', 'C:/stuff/later'],
+    ['http://localhost:8080/later/dashboard.html', '.agents/specs/later'],
+  ]) {
+    const page = pagePaths(pageAddress);
+    assert.equal(page.specReference(), `@${folder}/documents/later_spec.md`);
+    assert.equal(page.planReference(), `@${folder}/documents/later_plan.md`);
+    assert.equal(page.followUpsReference(), `@${folder}/documents/later_followups.md`);
+  }
+});
+
+test('the dashboard page cites this feature\'s own documents, never those of another feature it lists', () => {
+  const address = 'file:///work/game/.agents/specs/later/dashboard.html';
+  const source = { label: 'Source follow-ups', path: '../earlier/documents/earlier_followups.md' };
+  const own = { label: 'Follow-ups', path: 'documents/later_followups.md' };
+  for (const documents of [[source, own], [own, source], [source], undefined]) {
+    assert.equal(pagePaths(address, documents).followUpsReference(), '@.agents/specs/later/documents/later_followups.md');
+  }
+  // The files of a renamed feature keep their own slug; a legacy flat plan sits next to the folder.
+  assert.equal(pagePaths(address, [{ label: 'Plan', path: './documents/first-name_plan.md' }]).planReference(), '@.agents/specs/later/documents/first-name_plan.md');
+  assert.equal(pagePaths(address, [{ label: 'Plan', path: '../later_plan.md' }]).planReference(), '@.agents/specs/later_plan.md');
+});
+
+test('links on a moved dashboard page open, or are plain text when the project cannot be found from there', () => {
+  const inside = pagePaths('file:///work/game/.agents/specs/later/dashboard.html');
+  assert.equal(inside.featureDashboardHref('.agents/specs/next'), '../../../.agents/specs/next/dashboard.html');
+  assert.equal(inside.fileHref('src/game.ts'), 'file:///work/game/src/game.ts');
+  const moved = pagePaths('file:///elsewhere/later/dashboard.html');
+  assert.equal(moved.fileHref('.agents/specs/later/tests/lap.test.js'), 'tests/lap.test.js');
+  assert.equal(moved.fileHref('src/game.ts'), '');
+  assert.equal(moved.featureDashboardHref('.agents/specs/next'), '');
+  assert.equal(moved.featureDashboardHref('/else where/next'), 'file:///else%20where/next/dashboard.html');
+});
+
+test('follow-ups taken on from a folder moved out of the project are tracked where it is', () => {
+  const { root, source, target } = makeFollowUpProject();
+  const moved = path.join(root, 'any name', 'kart-shadows');
+  fs.mkdirSync(path.dirname(moved));
+  fs.renameSync(source, moved);
+  const linked = runHelper(['addresses', target, '--source', `@${moved}`, '--ids', 'F1']);
+  assert.equal(linked.status, 0, linked.output);
+  assert.equal(runHelper(['status', target, 'complete']).status, 0);
+  assert.deepEqual(readFeature(moved).followUps.map((followUp) => followUp.status), ['done', undefined]);
+  assert.ok(fs.readFileSync(path.join(moved, 'documents', 'kart-shadows_followups.md'), 'utf8').includes(`/bt-spec Fix F2 from @${moved}/documents/kart-shadows_followups.md`));
+  assert.equal(fs.existsSync(source), false, 'the old folder is not recreated');
 });
 
 test('snapshot comparison needs both sides', () => {

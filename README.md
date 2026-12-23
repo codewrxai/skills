@@ -1,4 +1,4 @@
-CODEWRX: Bolt Desktop Agent (3.3.1)
+CODEWRX: Bolt Desktop Agent (3.3.2)
 
 The bolt desktop agent is the companion of the codewrx.ai 3D App Builder: the multi-platform `bt-*` skills, the local Agent Reference, the `codewrx` CLI console and the Unity / Blender bridge. It owns the entire pipeline end to end — frontend and UI design, gameplay code, shaders, generated art and audio, 3D models in headless Blender, whole game levels and prefabs in a terminal-driven Unity or Unreal Editor, the web build, the dev server, and visual QA by screenshotting both editor and the running browser.
 
@@ -35,8 +35,8 @@ Restart your agent session to pick up the skills, instructions and configuration
 | `codewrx bridge` | Connect this computer to the App Builder so it can drive Unity, Unreal and Blender |
 | `codewrx blender` | The Blender the bridge uses (5.3 or newer): `status`, `install`, `update`, `remove` |
 | `codewrx diskinfo` | Show where your disk space is going — read-only, macOS, Windows and Linux |
-| `codewrx kill` | Free a port or range of ports, stop processes by id, or list listening ports — macOS, Windows and Linux |
 | `codewrx deploy` | Upload a folder to a website, on Amazon S3 (with CloudFront) or an FTP server; only new and changed files are sent |
+| `codewrx kill` | Free a port or range of ports, stop processes by id, or list listening ports — macOS, Windows and Linux |
 
 | Option | Effect |
 |--------|--------|

@@ -852,14 +852,14 @@ function repairFollowUps(dashboard) {
 }
 
 /**
- * This feature's folder as a path from the project root (`.agents/specs/<slug>`, or wherever the user moved it),
- * for the bt-spec commands. The helper runs from the project root, so a folder under it is named as it is.
+ * This feature's folder as the bt-* commands take it: a path from the project root under `.agents/`, or the absolute
+ * path of a folder the user moved out of it.
  * @param {string} folder The feature folder.
  * @returns {string}
  */
 function featureFolderFromRoot(folder) {
   const fromRoot = relative(projectRootOf(folder), resolve(folder)).split('\\').join('/');
-  return fromRoot.startsWith('.agents/') ? fromRoot : `.agents/specs/${dataPaths(folder).slug}`;
+  return fromRoot.startsWith('.agents/') ? fromRoot : resolve(folder).split('\\').join('/');
 }
 
 /**
@@ -953,7 +953,7 @@ function citedFollowUps(folder) {
     const path = join(folder, 'documents', `${slug}_${kind}.md`);
     if (!existsSync(path)) continue;
     for (const paragraph of readFileSync(path, 'utf8').split(/\n\s*\n/)) {
-      const citation = /(\.agents\/[^\s`)'"]+)\/documents\/([a-z0-9-]+)_followups\.md/.exec(paragraph);
+      const citation = /(\.agents\/[^\s`)'"]+|(?<![\w.-])(?:[A-Za-z]:)?\/[^\s`)'"]+)\/documents\/([a-z0-9-]+)_followups\.md/.exec(paragraph);
       if (!citation || citation[2] === slug) continue;
       const sourceFolder = locateFeatureFolder(projectRoot, citation[1], citation[2]);
       if (!sourceFolder) continue;

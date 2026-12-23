@@ -1752,14 +1752,25 @@
     return `<span class="status status-${escapeAttribute(state)}">${escapeHtml(FOLLOW_UP_STATE_LABELS[state] || state)}</span>`;
   }
 
-  /** "Addressed by <feature>", linked to that feature's dashboard from this page's own folder. */
+  /**
+   * Another feature's dashboard as a link from this page.
+   * @param {string} folder From the project root, or absolute.
+   * @returns {string} `''` when this feature was moved out of the project, so the project cannot be found from here.
+   */
+  function featureDashboardHref(folder) {
+    if (/^(?:[A-Za-z]:)?\//.test(folder)) return encodeURI(`file://${folder.startsWith('/') ? '' : '/'}${folder}/dashboard.html`);
+    if (isOutsideAgentsFolder()) return '';
+    return `${'../'.repeat(featureFolderPath().split('/').length)}${folder}/dashboard.html`;
+  }
+
+  /** "Addressed by <feature>", linked to that feature's dashboard where this page can find it. */
   function followUpAddress(followUp) {
     const address = followUp.addressedBy;
     if (!address || !address.folder) return '';
-    const depth = featureFolderPath().split('/').filter(Boolean).length;
-    const href = `${'../'.repeat(depth)}${address.folder}/dashboard.html`;
+    const name = escapeHtml(address.title || address.slug || address.folder);
+    const href = featureDashboardHref(address.folder);
     const since = address.at ? ` · ${escapeHtml((FOLLOW_UP_STATE_LABELS[followUp.status] || '').toLowerCase())} since ${escapeHtml(address.at)}` : '';
-    return `<div class="follow-up-address">Addressed by <a href="${safeUrl(href)}">${escapeHtml(address.title || address.slug || address.folder)}</a>${since} <span class="row-source">(${escapeHtml(address.folder)})</span></div>`;
+    return `<div class="follow-up-address">Addressed by ${href ? `<a href="${escapeAttribute(href)}">${name}</a>` : name}${since} <span class="row-source">(${escapeHtml(address.folder)})</span></div>`;
   }
 
   /** The command for the ticked follow-ups, or a disabled hint when none is ticked; redrawn as the boxes change. */
@@ -2013,18 +2024,9 @@
   /* ===================== Run commands ===================== */
 
 
-  /** The spec as bt-plan takes it, from the project root: `@.agents/specs/<slug>/documents/<slug>_spec.md`. */
+  /** The spec as bt-plan takes it: `@.agents/specs/<slug>/documents/<slug>_spec.md`. */
   function specReference() {
-    const slug = (report.feature && report.feature.slug) || '';
-    const spec = (report.documents || []).find((document) => /spec/i.test(document.label || '') && document.path);
-    const relativePath = spec ? String(spec.path).replace(/^\.?\//, '') : `documents/${slug}_spec.md`;
-    // A legacy flat spec is linked as `../<slug>_spec.md`; fold the `..` into the path.
-    const parts = [];
-    for (const part of `.agents/specs/${slug}/${relativePath}`.split('/')) {
-      if (part === '..') parts.pop();
-      else if (part && part !== '.') parts.push(part);
-    }
-    return `@${parts.join('/')}`;
+    return documentReference('spec');
   }
 
   function planCommand(flags, brief = '') {
@@ -2078,12 +2080,9 @@
     return view === 'planned' || effectiveStatus() === 'paused';
   }
 
-  /** The plan as bt-execute takes it, from the project root: `@.agents/specs/<slug>/documents/<slug>_plan.md`. */
+  /** The plan as bt-execute takes it: `@.agents/specs/<slug>/documents/<slug>_plan.md`. */
   function planReference() {
-    const slug = (report.feature && report.feature.slug) || '';
-    const plan = (report.documents || []).find((document) => /plan/i.test(document.label || '') && document.path);
-    const relativePath = plan ? String(plan.path).replace(/^\.?\//, '') : `documents/${slug}_plan.md`;
-    return `@.agents/specs/${slug}/${relativePath}`;
+    return documentReference('plan');
   }
 
   function runCommand(flags, tasks) {
@@ -2161,26 +2160,48 @@
     return runCommand(RUN_OPTIONS.filter((option) => runChoice[option.key]).map((option) => option.flag), runChoice.tasks);
   }
 
+  /** This page's own folder, as an absolute path; on Windows without the slash before the drive letter. */
+  function pageFolderPath() {
+    const pagePath = decodeURIComponent(window.location.pathname || '');
+    return pagePath.slice(0, pagePath.lastIndexOf('/')).replace(/^\/(?=[A-Za-z]:)/, '');
+  }
+
+  /** Whether the user moved this feature out of its project's `.agents/`, to a folder of any name. */
+  function isOutsideAgentsFolder() {
+    return window.location.protocol === 'file:' && !`${pageFolderPath()}/`.includes('/.agents/');
+  }
+
   /**
-   * This feature's folder from the project root. Read from the page's own address when it sits under `.agents/`,
-   * so a feature the user moved by hand still gets commands that resolve; else the usual
-   * `.agents/specs/<slug>`.
+   * This feature's folder as the commands cite it, read from where the page is now, so a feature the user moved still
+   * gets commands that resolve: from the project root under `.agents/`, else the absolute path. A page that does not
+   * come from disk cannot tell, and names the usual `.agents/specs/<slug>`.
    */
   function featureFolderPath() {
+    const folder = pageFolderPath();
+    const agentsAt = folder.lastIndexOf('/.agents/');
+    if (agentsAt >= 0) return folder.slice(agentsAt + 1);
+    return isOutsideAgentsFolder() ? folder : `.agents/specs/${(report.feature && report.feature.slug) || ''}`;
+  }
+
+  /**
+   * One of this feature's own documents as the bt-* commands take it. A document of another feature is never cited,
+   * whatever its label: a feature that takes on another one's follow-ups lists that document too.
+   * @param {'spec'|'plan'|'followups'} kind The end of the file's name.
+   */
+  function documentReference(kind) {
     const slug = (report.feature && report.feature.slug) || '';
-    const pagePath = decodeURIComponent(window.location.pathname || '');
-    const agentsAt = pagePath.lastIndexOf('/.agents/');
-    const pageName = '/dashboard.html';
-    if (agentsAt >= 0 && pagePath.endsWith(pageName)) return pagePath.slice(agentsAt + 1, pagePath.length - pageName.length);
-    return `.agents/specs/${slug}`;
+    // `../<slug>_plan.md` is a legacy flat plan or spec, next to the feature folder.
+    const ownDocument = new RegExp(`^(?:\\./)?(?:documents|\\.\\.)/[^/]+_${kind}\\.md$`);
+    const listed = (report.documents || []).find((document) => ownDocument.test(document.path || ''));
+    const relativePath = listed ? listed.path.replace(/^\.\//, '') : `documents/${slug}_${kind}.md`;
+    const folder = featureFolderPath();
+    if (relativePath.startsWith('../')) return `@${folder.slice(0, folder.lastIndexOf('/'))}/${relativePath.slice(3)}`;
+    return `@${folder}/${relativePath}`;
   }
 
   /** The follow-ups document as bt-spec takes it: `@.agents/specs/<slug>/documents/<slug>_followups.md`. */
   function followUpsReference() {
-    const slug = (report.feature && report.feature.slug) || '';
-    const listed = (report.documents || []).find((document) => /follow/i.test(document.label || '') && document.path);
-    const relativePath = listed ? String(listed.path).replace(/^\.?\//, '') : `documents/${slug}_followups.md`;
-    return `@${featureFolderPath()}/${relativePath}`;
+    return documentReference('followups');
   }
 
   /**
@@ -2316,7 +2337,7 @@
    * Where a recorded file path opens from this page. A path inside this feature's folder
    * (`.agents/specs/<slug>/tests/…`, or `tests/…`) opens relative to the page, so the link survives the folder being
    * moved by hand. Any other project path opens from the project root: the part of this page's address
-   * before `/.agents/`.
+   * before `/.agents/`. Moved out of the project, the page cannot tell where that is: `''`.
    */
   function fileHref(file) {
     const value = String(file || '').trim().replace(/^\.\//, '');
@@ -2327,6 +2348,7 @@
     const ownFolder = /^\.agents\/(?:specs|complete|archived|archive)\/(?:[^/]+\/)*?([^/]+)\/(?=(?:tests|documents|snapshots|recon)\/)/.exec(value);
     if (ownFolder && (!slug || ownFolder[1] === slug)) return value.slice(ownFolder[0].length);
     if (/^(?:tests|documents|snapshots|recon)\//.test(value)) return value;
+    if (isOutsideAgentsFolder()) return '';
     const here = location.href.split(/[?#]/)[0];
     const agents = here.indexOf('/.agents/');
     return agents >= 0 ? here.slice(0, agents + 1) + value : `../../../${value}`;
@@ -2341,7 +2363,9 @@
     const text = String(file || '');
     const target = text.trim().replace(/\s+\([^()]*\)\s*$/, '');
     if (!/^[^\s$]+\.[a-z0-9]+$/i.test(target)) return `<code>${escapeHtml(text)}</code>`;
-    return `<a class="file-link" href="${escapeAttribute(fileHref(target))}" target="_blank" rel="noopener" title="Open ${escapeAttribute(target)}"><code>${escapeHtml(text)}</code></a>`;
+    const href = fileHref(target);
+    if (!href) return `<code>${escapeHtml(text)}</code>`;
+    return `<a class="file-link" href="${escapeAttribute(href)}" target="_blank" rel="noopener" title="Open ${escapeAttribute(target)}"><code>${escapeHtml(text)}</code></a>`;
   }
 
   /** `cleanUrl`, escaped for use inside an HTML attribute. */
