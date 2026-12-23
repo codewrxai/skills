@@ -469,6 +469,9 @@ back to the builder that wrote it, and the same verifier — resumed, not a fres
 what failed. A queue of three tasks or fewer is built inline, with one verifier at the end; when the
 plan gives tasks `Track:` letters, one builder per track works in parallel on its own files, and a
 phase's verifier starts once all its tracks are built. Agents wait with the Agent Reference's
+codewrx unreal package                              # a quick test build for this computer
+codewrx unreal package --release                    # the build to publish, for computers
+codewrx unreal package --mobile                     # the build to publish, for computers, phones and tablets
 `wait.mjs` (never a shell `sleep`) and drive the browser with its `bt-cdp.mjs` — their own headless
 Chrome, never yours.
 Docs are read once by the orchestrator and handed to subagents as a brief instead of every
